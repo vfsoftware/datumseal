@@ -1,0 +1,438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "seen_log v1",
+  "description": "Hash-linked JSONL observations (kind=record), or CLI results (kind=result).",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/record"
+    },
+    {
+      "$ref": "#/$defs/result"
+    }
+  ],
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level",
+        "code",
+        "reason",
+        "where"
+      ],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "stop",
+            "continue"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "where": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "reading": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "line_end": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "period_label": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "review_required",
+            "blocked"
+          ]
+        },
+        "row_kind": {
+          "type": "string",
+          "enum": [
+            "value",
+            "subtotal",
+            "rejected"
+          ]
+        },
+        "columns_read": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "header_columns": {
+          "type": "integer",
+          "minimum": 2
+        }
+      },
+      "required": [
+        "source",
+        "sheet",
+        "row",
+        "line_end",
+        "column",
+        "period_label",
+        "status",
+        "row_kind",
+        "columns_read",
+        "header_columns"
+      ]
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "seen_log",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "type": "integer"
+        },
+        "tool_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+        },
+        "command": {
+          "enum": [
+            "seen add",
+            "read"
+          ],
+          "type": "string"
+        },
+        "exit_code": {
+          "const": 0,
+          "type": "integer"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        },
+        "kind": {
+          "const": "record"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "previous_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "series": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vintage_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "who": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "seen_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "read_tool": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "read",
+            "manual"
+          ]
+        },
+        "clock_uncertain": {
+          "type": "boolean"
+        },
+        "reading": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/reading"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "schema_version",
+        "tool_version",
+        "generated_at",
+        "command",
+        "exit_code",
+        "findings",
+        "kind",
+        "sequence",
+        "previous_sha256",
+        "sha256",
+        "series",
+        "period",
+        "who",
+        "seen_at",
+        "read_tool",
+        "source",
+        "clock_uncertain",
+        "reading"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "read"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reading": {
+                "$ref": "#/$defs/reading"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reading": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "seen_log",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "type": "integer"
+        },
+        "tool_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+        },
+        "command": {
+          "enum": [
+            "seen add",
+            "seen check",
+            "seen list"
+          ],
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        },
+        "kind": {
+          "const": "result"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "exploratory": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "similar_series": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "uniqueItems": true
+          }
+        }
+      },
+      "required": [
+        "type",
+        "schema_version",
+        "tool_version",
+        "generated_at",
+        "command",
+        "exit_code",
+        "findings",
+        "kind",
+        "records",
+        "matches",
+        "exploratory",
+        "label",
+        "similar_series"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "exploratory": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "exit_code": {
+                "const": 1
+              },
+              "label": {
+                "const": "既見データからの探索"
+              },
+              "matches": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "exit_code": {
+                "const": 0
+              },
+              "label": {
+                "type": "null"
+              },
+              "matches": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

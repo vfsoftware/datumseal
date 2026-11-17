@@ -1,0 +1,198 @@
+{
+  "type": "rejected_rows",
+  "schema_version": 2,
+  "tool_version": "0.3.0",
+  "generated_at": "2026-11-11T00:00:00Z",
+  "source": "synthetic.csv",
+  "mode": "report",
+  "sheet": null,
+  "header_row": 1,
+  "header_rows": 2,
+  "end_row": null,
+  "columns": [
+    "年",
+    "人口 / 男",
+    "人口 / 女"
+  ],
+  "hidden": false,
+  "encoding": "utf-8-sig",
+  "status": "review_required",
+  "blocked": false,
+  "has_problems": true,
+  "rows_read": 5,
+  "row_counts": {
+    "value": 2,
+    "header": 2,
+    "note": 0,
+    "blank": 0,
+    "rejected": 1
+  },
+  "accepted": [
+    {
+      "number": 3,
+      "cells": [
+        "2023",
+        "１，２３４",
+        "△５"
+      ],
+      "reason": null,
+      "message": "",
+      "problem": false,
+      "line_end": null,
+      "kind": "value",
+      "values": [
+        {
+          "raw": "2023",
+          "kind": "text",
+          "value": "2023",
+          "marker": null
+        },
+        {
+          "raw": "１，２３４",
+          "kind": "number",
+          "value": 1234,
+          "marker": null
+        },
+        {
+          "raw": "△５",
+          "kind": "number",
+          "value": -5,
+          "marker": null
+        }
+      ],
+      "hidden": false
+    },
+    {
+      "number": 4,
+      "cells": [
+        "合計",
+        "99",
+        "…"
+      ],
+      "reason": null,
+      "message": "",
+      "problem": false,
+      "line_end": null,
+      "kind": "subtotal",
+      "values": [
+        {
+          "raw": "合計",
+          "kind": "text",
+          "value": "合計",
+          "marker": null
+        },
+        {
+          "raw": "99",
+          "kind": "number",
+          "value": 99,
+          "marker": null
+        },
+        {
+          "raw": "…",
+          "kind": "missing",
+          "value": null,
+          "marker": "…"
+        }
+      ],
+      "hidden": false
+    }
+  ],
+  "rejected_rows": [
+    {
+      "number": 1,
+      "cells": [
+        "年",
+        "人口",
+        "人口"
+      ],
+      "reason": "header",
+      "message": "指定した見出し行です。",
+      "problem": false,
+      "line_end": null,
+      "kind": "header",
+      "values": [
+        {
+          "raw": "年",
+          "kind": "text",
+          "value": "年",
+          "marker": null
+        },
+        {
+          "raw": "人口",
+          "kind": "text",
+          "value": "人口",
+          "marker": null
+        },
+        {
+          "raw": "人口",
+          "kind": "text",
+          "value": "人口",
+          "marker": null
+        }
+      ],
+      "hidden": false
+    },
+    {
+      "number": 2,
+      "cells": [
+        "年",
+        "男",
+        "女"
+      ],
+      "reason": "header",
+      "message": "指定した見出し行です。",
+      "problem": false,
+      "line_end": null,
+      "kind": "header",
+      "values": [
+        {
+          "raw": "年",
+          "kind": "text",
+          "value": "年",
+          "marker": null
+        },
+        {
+          "raw": "男",
+          "kind": "text",
+          "value": "男",
+          "marker": null
+        },
+        {
+          "raw": "女",
+          "kind": "text",
+          "value": "女",
+          "marker": null
+        }
+      ],
+      "hidden": false
+    },
+    {
+      "number": 5,
+      "cells": [
+        "不明",
+        "1,2a"
+      ],
+      "reason": "unrecognized_row",
+      "message": "第1列が対応する年でも注の形でもありません。",
+      "problem": true,
+      "line_end": null,
+      "kind": "rejected",
+      "values": [
+        {
+          "raw": "不明",
+          "kind": "text",
+          "value": "不明",
+          "marker": null
+        },
+        {
+          "raw": "1,2a",
+          "kind": "text",
+          "value": "1,2a",
+          "marker": null
+        }
+      ],
+      "hidden": false
+    }
+  ],
+  "error": null
+}

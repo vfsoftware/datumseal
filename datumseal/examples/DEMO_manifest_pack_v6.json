@@ -1,0 +1,100 @@
+{
+  "type": "manifest",
+  "schema_version": 6,
+  "tool_version": "0.2.0",
+  "generated_at": "2027-02-01T00:00:00Z",
+  "command": "freeze",
+  "exit_code": 0,
+  "findings": [],
+  "hash_algorithm": "sha256",
+  "created_at": "2027-02-01T00:00:00Z",
+  "files": [
+    {
+      "path": "DEMO_pack/PROVENANCE.md",
+      "role": "other",
+      "sha256": "1c81c9e2856ea3b4935dd7b66547d30545f0cf69f19918d268cbb8928e82d381",
+      "size": 12
+    },
+    {
+      "path": "DEMO_pack/manifest.json",
+      "role": "other",
+      "sha256": "53bcdd15f19c8fb8c321f296962338a3478384b96d5ee0f1a15db76599d41e3e",
+      "size": 1441
+    },
+    {
+      "path": "DEMO_pack/pack.json",
+      "role": "other",
+      "sha256": "faae01b8a9606b9b83a13535ec2bbc37db5065723fc10845302531743402ebd2",
+      "size": 220
+    },
+    {
+      "path": "DEMO_pack/records.jsonl",
+      "role": "data",
+      "sha256": "bfca05126ded668dcdf9193bb3bbfcce4973b3b3e6a940966dbf06e859f1605b",
+      "size": 460
+    },
+    {
+      "path": "DEMO_plan.md",
+      "role": "other",
+      "sha256": "4ad6d1d88ab245d4e1bcebd5e5e244fbee1c6757cccb1fb1fcb12a99965b68e9",
+      "size": 10
+    }
+  ],
+  "excluded_paths": [],
+  "ignore_rules": [
+    "*.pyc",
+    "*.pyo",
+    ".DS_Store",
+    ".git",
+    ".hg",
+    ".svn",
+    "__pycache__"
+  ],
+  "text_hashes": [
+    {
+      "path": "DEMO_pack/PROVENANCE.md",
+      "sha256": "1c81c9e2856ea3b4935dd7b66547d30545f0cf69f19918d268cbb8928e82d381"
+    },
+    {
+      "path": "DEMO_pack/manifest.json",
+      "sha256": "53bcdd15f19c8fb8c321f296962338a3478384b96d5ee0f1a15db76599d41e3e"
+    },
+    {
+      "path": "DEMO_pack/pack.json",
+      "sha256": "faae01b8a9606b9b83a13535ec2bbc37db5065723fc10845302531743402ebd2"
+    },
+    {
+      "path": "DEMO_pack/records.jsonl",
+      "sha256": "bfca05126ded668dcdf9193bb3bbfcce4973b3b3e6a940966dbf06e859f1605b"
+    },
+    {
+      "path": "DEMO_plan.md",
+      "sha256": "4ad6d1d88ab245d4e1bcebd5e5e244fbee1c6757cccb1fb1fcb12a99965b68e9"
+    }
+  ],
+  "vintages": {
+    "asof": "2027-02-01",
+    "base": null,
+    "ledger": {
+      "kind": "pack",
+      "path": "DEMO_pack/records.jsonl",
+      "sha256": "bfca05126ded668dcdf9193bb3bbfcce4973b3b3e6a940966dbf06e859f1605b",
+      "pack_version": "2027-1",
+      "pack_manifest_sha256": "53bcdd15f19c8fb8c321f296962338a3478384b96d5ee0f1a15db76599d41e3e"
+    },
+    "entries": [
+      {
+        "statistic": "DEMO_STATISTIC",
+        "series": "DEMO_SERIES",
+        "status": "selected",
+        "code": "selected",
+        "reason": "asof が選択した最新版",
+        "vintage_id": "DEMO_V1",
+        "release_date": "2026-07-01",
+        "release_seq": 1,
+        "base": ""
+      }
+    ]
+  },
+  "manifest_sha256": "2b9a3fc5d2d785d23bf1acbf061fb7c3aa70c8328ab7001376b326063b1f74e0"
+}

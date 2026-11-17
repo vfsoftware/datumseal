@@ -1,0 +1,17 @@
+{
+  "type": "command_error",
+  "schema_version": 1,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-11-11T00:00:00Z",
+  "command": "freeze",
+  "exit_code": 2,
+  "findings": [
+    {
+      "level": "stop",
+      "code": "invalid_input",
+      "reason": "DEMO_ 入力が不正です",
+      "where": "freeze"
+    }
+  ],
+  "error": "DEMO_ 入力が不正です"
+}

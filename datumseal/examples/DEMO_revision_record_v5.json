@@ -1,0 +1,20 @@
+{
+  "statistic": "DEMO_STATISTIC",
+  "series": "DEMO_SERIES",
+  "vintage_id": "DEMO_COMPREHENSIVE",
+  "release_date": "2026-08-01",
+  "release_kind": "comprehensive",
+  "revision_start": "1990",
+  "revision_end": "open",
+  "change_types": [
+    "reclassification"
+  ],
+  "citation": {
+    "title": "DEMO_notice",
+    "url": "https://example.invalid/DEMO",
+    "locator": "DEMO_section",
+    "quote": "DEMO_update",
+    "retrieved": "2026-08-02"
+  },
+  "schema_version": 5
+}

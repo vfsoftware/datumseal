@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manifest v6 (ledger and record pack vintage links)",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 6
+    },
+    "tool_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+    },
+    "hash_algorithm": {
+      "type": "string",
+      "const": "sha256"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/file"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "excluded_paths": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/path"
+      },
+      "uniqueItems": true
+    },
+    "manifest_sha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "ignore_rules": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/ignore_rule"
+      }
+    },
+    "text_hashes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/text_hash"
+      }
+    },
+    "type": {
+      "type": "string",
+      "const": "manifest"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "const": "freeze"
+    },
+    "exit_code": {
+      "type": "integer",
+      "enum": [
+        0
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "vintages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asof",
+        "base",
+        "ledger",
+        "entries"
+      ],
+      "properties": {
+        "asof": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])"
+        },
+        "base": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ledger": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "path",
+                "sha256"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "ledger"
+                },
+                "path": {
+                  "$ref": "#/$defs/path"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/digest"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "path",
+                "sha256",
+                "pack_version",
+                "pack_manifest_sha256"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "pack"
+                },
+                "path": {
+                  "$ref": "#/$defs/path"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/digest"
+                },
+                "pack_version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "pack_manifest_sha256": {
+                  "$ref": "#/$defs/digest"
+                }
+              }
+            }
+          ]
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/vintage_entry"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool_version",
+    "created_at",
+    "hash_algorithm",
+    "files",
+    "excluded_paths",
+    "manifest_sha256",
+    "ignore_rules",
+    "text_hashes",
+    "type",
+    "generated_at",
+    "command",
+    "exit_code",
+    "findings"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}(?:/|(?![\\s\\S])))[^/\\\\\\u0000:\\uD800-\\uDFFF]+(?:/(?!\\.{1,2}(?:/|(?![\\s\\S])))[^/\\\\\\u0000:\\uD800-\\uDFFF]+)*(?![\\s\\S])"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "file": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "document",
+            "code",
+            "data",
+            "other"
+          ]
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "path",
+        "role",
+        "size",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "ignore_rule": {
+      "type": "string",
+      "pattern": "^(?!!)(?![\\s\\S]*\\*\\*)(?!\\.{1,2}(?:/|(?![\\s\\S])))[^/\\\\\\u0000:\\uD800-\\uDFFF]+(?:/(?!\\.{1,2}(?:/|(?![\\s\\S])))[^/\\\\\\u0000:\\uD800-\\uDFFF]+)*(?![\\s\\S])"
+    },
+    "text_hash": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "finding": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "stop",
+            "continue"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "where": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "level",
+        "code",
+        "reason",
+        "where"
+      ],
+      "additionalProperties": false
+    },
+    "vintage_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "statistic": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "series": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "status": {
+          "enum": [
+            "selected",
+            "unrecorded"
+          ]
+        },
+        "code": {
+          "enum": [
+            "selected",
+            "no_match",
+            "ambiguous_release"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "vintage_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "release_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "release_seq": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "base": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "statistic",
+        "series",
+        "status",
+        "code",
+        "reason",
+        "vintage_id",
+        "release_date",
+        "release_seq",
+        "base"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "selected"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "selected"
+              },
+              "vintage_id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "release_date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])"
+              },
+              "release_seq": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "code": {
+                "enum": [
+                  "no_match",
+                  "ambiguous_release"
+                ]
+              },
+              "vintage_id": {
+                "type": "null"
+              },
+              "release_date": {
+                "type": "null"
+              },
+              "release_seq": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

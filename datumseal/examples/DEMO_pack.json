@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "tool_version": "0.2.0",
+  "pack_version": "2027-1",
+  "pack_year": 2027,
+  "pack_seq": 1,
+  "published_on": "2027-01-15",
+  "supersedes": null,
+  "record_schema": "record.v4",
+  "statistics": [
+    "DEMO_STATISTIC"
+  ]
+}

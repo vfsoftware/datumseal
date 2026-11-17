@@ -1,0 +1,15 @@
+*.egg-info/
+*.pyc
+.*.log
+.a2-*.log
+.a4-*.log
+.pytest_cache/
+.test-artifacts/
+.u4-*.log
+.venv/
+.止める
+__pycache__/
+build/
+dist/
+datumseal/.u4-validation/
+tests/.u46_*

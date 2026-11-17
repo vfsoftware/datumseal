@@ -1,0 +1,278 @@
+{
+  "type": "schemas_result",
+  "schema_version": 1,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-11-14T00:00:00Z",
+  "command": "schemas",
+  "exit_code": 0,
+  "findings": [],
+  "schemas": [
+    {
+      "type": "manifest",
+      "current": 6,
+      "readable": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "files": [
+        {
+          "version": 2,
+          "path": "datumseal/schemas/manifest.v2.schema.json"
+        },
+        {
+          "version": 3,
+          "path": "datumseal/schemas/manifest.schema.json"
+        },
+        {
+          "version": 4,
+          "path": "datumseal/schemas/manifest.v4.schema.json"
+        },
+        {
+          "version": 5,
+          "path": "datumseal/schemas/manifest.v5.schema.json"
+        },
+        {
+          "version": 6,
+          "path": "datumseal/schemas/manifest.v6.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "verify_result",
+      "current": 4,
+      "readable": [
+        2,
+        3,
+        4
+      ],
+      "files": [
+        {
+          "version": 2,
+          "path": "datumseal/schemas/verify_result.v2.schema.json"
+        },
+        {
+          "version": 3,
+          "path": "datumseal/schemas/verify_result.schema.json"
+        },
+        {
+          "version": 4,
+          "path": "datumseal/schemas/verify_result.v4.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "rejected_rows",
+      "current": 3,
+      "readable": [
+        1,
+        2,
+        3
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/tables/rejected_rows_v1.schema.json"
+        },
+        {
+          "version": 2,
+          "path": "datumseal/tables/rejected_rows.schema.json"
+        },
+        {
+          "version": 3,
+          "path": "datumseal/tables/rejected_rows_v3.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "revision_record",
+      "current": 5,
+      "readable": [
+        "1.0",
+        2,
+        3,
+        4,
+        5
+      ],
+      "files": [
+        {
+          "version": "1.0",
+          "path": "datumseal/ledger/record.schema.json"
+        },
+        {
+          "version": 2,
+          "path": "datumseal/ledger/record.v2.schema.json"
+        },
+        {
+          "version": 3,
+          "path": "datumseal/ledger/record.v3.schema.json"
+        },
+        {
+          "version": 4,
+          "path": "datumseal/ledger/record.v4.schema.json"
+        },
+        {
+          "version": 5,
+          "path": "datumseal/ledger/record.v5.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "asof_result",
+      "current": 4,
+      "readable": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/schemas/asof_result.v1.schema.json"
+        },
+        {
+          "version": 2,
+          "path": "datumseal/schemas/asof_result.v2.schema.json"
+        },
+        {
+          "version": 3,
+          "path": "datumseal/schemas/asof_result.v3.schema.json"
+        },
+        {
+          "version": 4,
+          "path": "datumseal/schemas/asof_result.v4.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "ledger_result",
+      "current": 4,
+      "readable": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/schemas/ledger_result.v1.schema.json"
+        },
+        {
+          "version": 2,
+          "path": "datumseal/schemas/ledger_result.v2.schema.json"
+        },
+        {
+          "version": 3,
+          "path": "datumseal/schemas/ledger_result.v3.schema.json"
+        },
+        {
+          "version": 4,
+          "path": "datumseal/schemas/ledger_result.v4.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "last_revision_result",
+      "current": 4,
+      "readable": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/schemas/last_revision_result.v1.schema.json"
+        },
+        {
+          "version": 2,
+          "path": "datumseal/schemas/last_revision_result.v2.schema.json"
+        },
+        {
+          "version": 3,
+          "path": "datumseal/schemas/last_revision_result.v3.schema.json"
+        },
+        {
+          "version": 4,
+          "path": "datumseal/schemas/last_revision_result.v4.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "record_pack",
+      "current": 2,
+      "readable": [
+        1,
+        2
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/ledger/record_pack.v1.schema.json"
+        },
+        {
+          "version": 2,
+          "path": "datumseal/ledger/record_pack.v2.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "seen_log",
+      "current": 1,
+      "readable": [
+        1
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/schemas/seen_log.v1.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "command_error",
+      "current": 1,
+      "readable": [
+        1
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/schemas/command_error.v1.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "markdown_result",
+      "current": 1,
+      "readable": [
+        1
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/schemas/markdown_result.v1.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "schemas_result",
+      "current": 1,
+      "readable": [
+        1
+      ],
+      "files": [
+        {
+          "version": 1,
+          "path": "datumseal/schemas/schemas_result.v1.schema.json"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "tool_version": "0.2.0",
+  "statistic": "DEMO_STATISTIC",
+  "series": "DEMO_SERIES",
+  "vintage_id": "DEMO_V1",
+  "base": "2020年基準",
+  "release_date": "2026-07-01",
+  "release_kind": "年次改定",
+  "revision_start": "1994Q1",
+  "change_types": [
+    "数値の更新"
+  ],
+  "citation": {
+    "title": "DEMO 改定のお知らせ",
+    "url": "https://example.invalid/demo",
+    "locator": "第1節",
+    "quote": "DEMO 系列を更新した。",
+    "retrieved": "2026-07-02"
+  },
+  "type": "revision_record",
+  "generated_at": "2026-11-11T00:00:00Z",
+  "command": "ledger validate",
+  "exit_code": 0,
+  "findings": []
+}

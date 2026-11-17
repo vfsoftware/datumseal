@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "datumseal"
+version = "0.2.0"
+description = "Verification tools for researchers: table reading, freezing and verification of research inputs, and revision ledgers"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{name = "VF Software Co., Ltd.", email = "support@vf-software.co.jp"}]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: MacOS",
+    "Topic :: Scientific/Engineering",
+]
+keywords = [
+    "reproducibility", "preregistration", "hashing", "data vintages",
+    "revision ledger", "research verification",
+]
+dependencies = [
+    "xlrd==2.0.2",
+]
+
+[project.optional-dependencies]
+# 試験だけの依存（配布物には入れない）
+test = [
+    "jsonschema==4.26.0",
+]
+
+[project.scripts]
+datumseal = "datumseal.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/vfsoftware/datumseal"
+Repository = "https://github.com/vfsoftware/datumseal"
+Issues = "https://github.com/vfsoftware/datumseal/issues"
+Documentation = "https://github.com/vfsoftware/datumseal/blob/v0.2.0/docs/ja/01-start.md"
+Changelog = "https://github.com/vfsoftware/datumseal/blob/v0.2.0/CHANGELOG.md"
+
+[tool.setuptools]
+packages = ["datumseal", "datumseal.ledger", "datumseal.tables"]
+license-files = ["LICENSE", "THIRD_PARTY.md"]
+
+[tool.setuptools.package-data]
+datumseal = ["schemas/*.schema.json", "examples/*"]
+"datumseal.ledger" = ["record*.schema.json"]
+"datumseal.tables" = ["rejected_rows*.schema.json", "examples/*.json"]

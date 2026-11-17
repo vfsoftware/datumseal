@@ -1,0 +1,653 @@
+{
+  "type": "object",
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/revision_record"
+      }
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "type": {
+      "type": "string",
+      "const": "ledger_result"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tool_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "const": "ledger validate"
+    },
+    "exit_code": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    }
+  },
+  "required": [
+    "records",
+    "ok",
+    "type",
+    "schema_version",
+    "tool_version",
+    "generated_at",
+    "command",
+    "exit_code",
+    "findings"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ledger_result v1",
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "stop",
+            "continue"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "where": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "level",
+        "code",
+        "reason",
+        "where"
+      ],
+      "additionalProperties": false
+    },
+    "revision_record": {
+      "anyOf": [
+        {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "改定の記録 1.0",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "tool_version",
+            "statistic",
+            "series",
+            "vintage_id",
+            "release_date",
+            "release_kind",
+            "revision_start",
+            "change_types",
+            "citation"
+          ],
+          "properties": {
+            "schema_version": {
+              "type": "string",
+              "const": "1.0"
+            },
+            "tool_version": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "statistic": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "series": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "vintage_id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "base": {
+              "type": "string"
+            },
+            "release_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?![\\s\\S])"
+            },
+            "release_seq": {
+              "type": "integer",
+              "default": 1
+            },
+            "release_kind": {
+              "type": "string",
+              "enum": [
+                "速報",
+                "年次改定",
+                "包括改定・基準改定",
+                "誤りの訂正",
+                "取り下げ"
+              ]
+            },
+            "revision_start": {
+              "type": "string",
+              "pattern": "^(?!0000)[0-9]{4}(Q[1-4])?$(?![\\s\\S])"
+            },
+            "change_types": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "区分の付け替え",
+                  "測り方の変更",
+                  "元データの変更",
+                  "範囲の変更",
+                  "価格だけ",
+                  "数値の更新"
+                ]
+              }
+            },
+            "citation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "url",
+                "locator",
+                "quote",
+                "retrieved"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "locator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "quote": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "retrieved": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?![\\s\\S])"
+                }
+              }
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "release_kind": {
+                    "const": "取り下げ"
+                  }
+                },
+                "required": [
+                  "release_kind"
+                ]
+              },
+              "then": {},
+              "else": {
+                "properties": {
+                  "change_types": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "revision_record v2",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "tool_version",
+            "statistic",
+            "series",
+            "vintage_id",
+            "release_date",
+            "release_kind",
+            "revision_start",
+            "change_types",
+            "citation",
+            "type",
+            "generated_at",
+            "command",
+            "exit_code",
+            "findings"
+          ],
+          "properties": {
+            "schema_version": {
+              "type": "integer",
+              "const": 2
+            },
+            "tool_version": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+            },
+            "statistic": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "series": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "vintage_id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "base": {
+              "type": "string"
+            },
+            "release_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?![\\s\\S])"
+            },
+            "release_seq": {
+              "type": "integer",
+              "default": 1
+            },
+            "release_kind": {
+              "type": "string",
+              "enum": [
+                "速報",
+                "年次改定",
+                "包括改定・基準改定",
+                "誤りの訂正",
+                "取り下げ"
+              ]
+            },
+            "revision_start": {
+              "type": "string",
+              "pattern": "^(?!0000)[0-9]{4}(Q[1-4])?$(?![\\s\\S])"
+            },
+            "change_types": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "区分の付け替え",
+                  "測り方の変更",
+                  "元データの変更",
+                  "範囲の変更",
+                  "価格だけ",
+                  "数値の更新"
+                ]
+              }
+            },
+            "citation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "url",
+                "locator",
+                "quote",
+                "retrieved"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "locator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "quote": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "retrieved": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?![\\s\\S])"
+                }
+              }
+            },
+            "note": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "revision_record"
+            },
+            "generated_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "exit_code": {
+              "type": "integer",
+              "enum": [
+                0,
+                1
+              ]
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/finding"
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "release_kind": {
+                    "const": "取り下げ"
+                  }
+                },
+                "required": [
+                  "release_kind"
+                ]
+              },
+              "then": {},
+              "else": {
+                "properties": {
+                  "change_types": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "revision_record v3",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "tool_version",
+            "statistic",
+            "series",
+            "vintage_id",
+            "release_date",
+            "release_kind",
+            "revision_start",
+            "change_types",
+            "citation",
+            "type",
+            "generated_at",
+            "command",
+            "exit_code",
+            "findings"
+          ],
+          "properties": {
+            "schema_version": {
+              "type": "integer",
+              "const": 3
+            },
+            "tool_version": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+            },
+            "statistic": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "series": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "vintage_id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "base": {
+              "type": "string"
+            },
+            "release_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?![\\s\\S])"
+            },
+            "release_seq": {
+              "type": "integer",
+              "default": 1
+            },
+            "release_kind": {
+              "type": "string",
+              "enum": [
+                "速報",
+                "年次改定",
+                "包括改定・基準改定",
+                "誤りの訂正",
+                "取り下げ"
+              ]
+            },
+            "revision_start": {
+              "type": "string",
+              "pattern": "^(?!0000)[0-9]{4}(Q[1-4])?$(?![\\s\\S])"
+            },
+            "change_types": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "区分の付け替え",
+                  "測り方の変更",
+                  "元データの変更",
+                  "範囲の変更",
+                  "価格だけ",
+                  "数値の更新"
+                ]
+              }
+            },
+            "citation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "url",
+                "locator",
+                "quote",
+                "retrieved"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "locator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "quote": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "retrieved": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?![\\s\\S])"
+                }
+              }
+            },
+            "note": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "revision_record"
+            },
+            "generated_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "exit_code": {
+              "type": "integer",
+              "enum": [
+                0,
+                1
+              ]
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/finding"
+              }
+            },
+            "revision_end": {
+              "type": "string",
+              "pattern": "^(?:open|(?!0000)[0-9]{4}(?:Q[1-4])?)(?![\\s\\S])",
+              "description": "Optional inclusive end (year means Q4), or open. Omission means unknown, never inferred."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "release_kind": {
+                    "const": "取り下げ"
+                  }
+                },
+                "required": [
+                  "release_kind"
+                ]
+              },
+              "then": {},
+              "else": {
+                "properties": {
+                  "change_types": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ],
+          "$defs": {
+            "finding": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "stop",
+                    "continue"
+                  ]
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "where": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "level",
+                "code",
+                "reason",
+                "where"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

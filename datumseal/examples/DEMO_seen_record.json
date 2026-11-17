@@ -1,0 +1,22 @@
+{
+  "type": "seen_log",
+  "schema_version": 1,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-01-03T00:00:00Z",
+  "command": "seen add",
+  "exit_code": 0,
+  "findings": [],
+  "kind": "record",
+  "sequence": 1,
+  "previous_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "sha256": "68c55ff3f77c79784cda65ce731154bb20eee035eb6b2dc5b285701a50424b58",
+  "who": "DEMO_READER",
+  "read_tool": "DEMO_TOOL",
+  "source": "manual",
+  "seen_at": "2026-01-01T00:00:00Z",
+  "clock_uncertain": false,
+  "reading": null,
+  "series": "DEMO_SERIES",
+  "period": "2023",
+  "vintage_id": "DEMO_V1"
+}

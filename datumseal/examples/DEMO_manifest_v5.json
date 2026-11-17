@@ -1,0 +1,119 @@
+{
+  "type": "manifest",
+  "schema_version": 5,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-11-11T00:00:00Z",
+  "command": "freeze",
+  "exit_code": 0,
+  "findings": [
+    {
+      "level": "continue",
+      "code": "vintage_no_match",
+      "reason": "版の記録なし：該当なし：条件に合う版がありません",
+      "where": "vintages.entries:0"
+    },
+    {
+      "level": "continue",
+      "code": "vintage_ambiguous_release",
+      "reason": "版の記録なし（曖昧）：決められない：同じ公表日・release_seq の最大順位に複数の版があります",
+      "where": "vintages.entries:1"
+    },
+    {
+      "level": "continue",
+      "code": "vintage_no_match",
+      "reason": "版の記録なし：該当なし：条件に合う版がありません",
+      "where": "vintages.entries:2"
+    }
+  ],
+  "hash_algorithm": "sha256",
+  "created_at": "2026-11-11T00:00:00Z",
+  "files": [
+    {
+      "path": "DEMO_ledger.jsonl",
+      "role": "data",
+      "sha256": "3cf4102ccb20f11c0e4b407fb797eb820fe70aa4957f0c9ccbcb619f5b2d0426",
+      "size": 2947
+    },
+    {
+      "path": "DEMO_plan.md",
+      "role": "document",
+      "sha256": "4ad6d1d88ab245d4e1bcebd5e5e244fbee1c6757cccb1fb1fcb12a99965b68e9",
+      "size": 10
+    }
+  ],
+  "excluded_paths": [],
+  "ignore_rules": [
+    "*.pyc",
+    "*.pyo",
+    ".DS_Store",
+    ".git",
+    ".hg",
+    ".svn",
+    "__pycache__"
+  ],
+  "text_hashes": [
+    {
+      "path": "DEMO_ledger.jsonl",
+      "sha256": "3cf4102ccb20f11c0e4b407fb797eb820fe70aa4957f0c9ccbcb619f5b2d0426"
+    },
+    {
+      "path": "DEMO_plan.md",
+      "sha256": "4ad6d1d88ab245d4e1bcebd5e5e244fbee1c6757cccb1fb1fcb12a99965b68e9"
+    }
+  ],
+  "vintages": {
+    "asof": "2026-09-01",
+    "base": null,
+    "ledger": {
+      "path": "DEMO_ledger.jsonl",
+      "sha256": "3cf4102ccb20f11c0e4b407fb797eb820fe70aa4957f0c9ccbcb619f5b2d0426"
+    },
+    "entries": [
+      {
+        "statistic": "DEMO_STATISTIC",
+        "series": "DEMO_ABSENT",
+        "status": "unrecorded",
+        "code": "no_match",
+        "reason": "版の記録なし：該当なし：条件に合う版がありません",
+        "vintage_id": null,
+        "release_date": null,
+        "release_seq": null,
+        "base": ""
+      },
+      {
+        "statistic": "DEMO_STATISTIC",
+        "series": "DEMO_AMBIGUOUS",
+        "status": "unrecorded",
+        "code": "ambiguous_release",
+        "reason": "版の記録なし（曖昧）：決められない：同じ公表日・release_seq の最大順位に複数の版があります",
+        "vintage_id": null,
+        "release_date": null,
+        "release_seq": null,
+        "base": ""
+      },
+      {
+        "statistic": "DEMO_STATISTIC",
+        "series": "DEMO_FUTURE",
+        "status": "unrecorded",
+        "code": "no_match",
+        "reason": "版の記録なし：該当なし：条件に合う版がありません",
+        "vintage_id": null,
+        "release_date": null,
+        "release_seq": null,
+        "base": ""
+      },
+      {
+        "statistic": "DEMO_STATISTIC",
+        "series": "DEMO_SERIES",
+        "status": "selected",
+        "code": "selected",
+        "reason": "asof が選択した最新版",
+        "vintage_id": "DEMO_V2",
+        "release_date": "2026-08-01",
+        "release_seq": 2,
+        "base": "2015年基準"
+      }
+    ]
+  },
+  "manifest_sha256": "94a49381fb468593c023df5bfcee40b5da9553964b15065031ee0f8a1437f68d"
+}

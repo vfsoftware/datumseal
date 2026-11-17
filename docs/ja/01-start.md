@@ -1,0 +1,404 @@
+# 01 はじめに
+
+Datumseal は、凍結と照合、表の読み取り、改定の台帳、見た値の記録をローカルで行います。統計を自動取得する道具ではありません。
+
+## 入れ方
+
+Python 3.11 以上が必要です。まず版を確認します。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout_python_version":true} -->
+```sh
+python3 --version
+```
+
+成功のとき:
+
+```text
+Python 3.11.0
+```
+
+これは表示例です。末尾の番号は環境により異なります。
+
+### PyPI から入れられない環境
+
+表示された版が3.11以上なら、配布された wheel ファイルを指定して
+`uv tool install datumseal-0.2.0-py3-none-any.whl` を実行します。
+uv が無ければ `python3 -m pip install --user datumseal-0.2.0-py3-none-any.whl` を使います。
+ファイル名は手元の配布物に合わせてください。xlrd は pip・uv が自動で入れます（.xls を読むときだけ使います）。
+次で `0.2.0` と表示されれば、導入を確認できます。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.2.0\n"} -->
+```sh
+datumseal --version
+```
+
+成功のとき:
+
+```text
+0.2.0
+```
+
+## 表を1つ読む：5分
+
+新しい空の作業フォルダで、次の2つを順に実行します。すべて架空の例です。
+最初に1列が年、もう1列が値の小さな CSV を作ります。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":""} -->
+```sh
+printf 'DEMO_PERIOD,DEMO_SERIES\n2023,7\n' > DEMO_table.csv
+```
+
+成功のとき:
+
+```text
+（画面への表示はありません）
+```
+
+次に、この表を UTF-8 の文字コードで読みます。
+
+<!-- DEMO_EXPECT {"exit_code":0,"status":"ok","rows_read":2,"row_counts.value":1} -->
+```sh
+datumseal read DEMO_table.csv --encoding utf-8 --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"status":"ok","rows_read":2,"row_counts":{"value":1}}
+```
+
+`status: "ok"` と `row_counts.value: 1` なら値のある行を1行読めています。
+`accepted`（読み取れた値）と `rejected_rows`（渡さなかった行）の双方を確認してください。元セルを保持し、見出し・注・空行も分類します。
+CSV の `--header-row` はファイルの行番号、`--header-rows` は1または2です。複数の Excel シートがあれば `--sheet` が必要です。
+既定の `strict` は問題行で値の受渡しを止めます。`--mode report` は一部の問題で続けますが、終了コードは1です。
+注の下の値や見出し外の結合セルは report でも止まります。数式は評価しません。
+
+## 結果をファイルに保存する
+
+`--out` は命令の結果を保存し、標準出力には保存先を1行で表示します。既定は JSON です。
+既存ファイルへの上書きは拒否します。意図して置き換える場合だけ `--force` を付けてください。
+`--force` は `--out` が必要で、入力や凍結記録の `--output` などを上書きする許可にはなりません。
+親フォルダは先に用意し、入力・記録先とは別のファイルを指定します。
+
+`--format csv` は `findings` だけを UTF-8 CSV（`level,code,reason,where`）で出します。
+表の値や全結果、`exit_code` は含みません。理由がなければ見出しだけです。
+`--json` とは併用できません。`--out` がなければ標準出力に CSV を出します。
+以下は先の架空表を使い、JSON の保存、明示的な上書き、CSV の保存を試します。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"DEMO_read.json\n","json_file":"DEMO_read.json","result":{"exit_code":0,"status":"ok","row_counts.value":1}} -->
+```sh
+datumseal read DEMO_table.csv --encoding utf-8 --json --out DEMO_read.json
+```
+
+成功のとき:
+
+```text
+DEMO_read.json
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"DEMO_read.json\n","json_file":"DEMO_read.json","result":{"exit_code":0,"status":"ok"}} -->
+```sh
+datumseal read DEMO_table.csv --encoding utf-8 --json --out DEMO_read.json --force
+```
+
+成功のとき:
+
+```text
+DEMO_read.json
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"DEMO_findings.csv\n","csv_file":"DEMO_findings.csv","csv_rows":[]} -->
+```sh
+datumseal read DEMO_table.csv --encoding utf-8 --format csv --out DEMO_findings.csv
+```
+
+成功のとき:
+
+```text
+DEMO_findings.csv
+```
+
+## 後の例の準備
+
+後の例の準備として、架空の計画書を含むフォルダを作ります。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout_contains":"DEMO_READY"} -->
+```sh
+python3 - <<'PY_DEMO'
+from pathlib import Path
+Path("DEMO_study").mkdir()
+Path("DEMO_study/DEMO_plan.md").write_text("DEMO_PLAN\n", encoding="utf-8")
+print("DEMO_READY")
+PY_DEMO
+```
+
+成功のとき:
+
+```text
+DEMO_READY
+```
+
+## 凍結と照合
+
+計画書を含むフォルダを SHA-256 で凍結し、現在のファイルと照合します。出力先には未使用の名前を指定します。
+
+<!-- DEMO_EXPECT {"exit_code":0,"type":"manifest","schema_version":6,"files.0.path":"DEMO_plan.md"} -->
+```sh
+datumseal freeze DEMO_study --output DEMO_manifest.json --document DEMO_plan.md --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"type":"manifest","schema_version":6,"files":[{"path":"DEMO_plan.md"}]}
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"content_matches":true,"modified":[]} -->
+```sh
+datumseal verify DEMO_manifest.json DEMO_study --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"content_matches":true,"modified":[]}
+```
+
+`unchanged`・`moved`・`modified`・`added`・`removed` を確認します。移動の候補が複数ある場合は断定しません。
+`verify` のフォルダを省略すると manifest の親を使うので、この例では明示指定が必要です。
+`--judgment-code` は凍結したコードのハッシュと照合するだけで、コードを実行しません。
+自己ハッシュは第三者の署名や時刻証明ではありません。既定で隠しファイル等を無視するので、対象と無視規則も確認してください。
+
+## 見た値の記録
+
+系列・期間・版・読者を追記します。時刻を省略した例なので、凍結との照合では時刻不明として「もう見た」とみなします。
+
+<!-- DEMO_EXPECT {"exit_code":0,"kind":"result","records.0.series":"DEMO_SERIES"} -->
+```sh
+datumseal seen add DEMO_seen.jsonl --series DEMO_SERIES --period 2023 --vintage-id DEMO_V1 --who DEMO_READER --read-tool DEMO_TOOL --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"kind":"result","records":[{"series":"DEMO_SERIES"}]}
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"kind":"result","records.0.period":"2023"} -->
+```sh
+datumseal seen list DEMO_seen.jsonl --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"kind":"result","records":[{"period":"2023"}]}
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"exploratory":null,"matches":[]} -->
+```sh
+datumseal seen check DEMO_seen.jsonl --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"exploratory":null,"matches":[]}
+```
+
+<!-- DEMO_EXPECT {"exit_code":1,"exploratory":true,"findings.0.code":"time_uncertain"} -->
+```sh
+datumseal seen check DEMO_seen.jsonl --manifest DEMO_manifest.json --series DEMO_SERIES --period 2023 --json
+```
+
+この例で確認する結果（終了1）（JSON の一部）:
+
+```json
+{"exit_code":1,"exploratory":true,"findings":[{"code":"time_uncertain"}]}
+```
+
+最後の終了1は「すでに見たデータからの探索」の印です。分析結果を否定する判定ではありません。
+`seen check` の manifest 省略はハッシュの鎖の検査だけです。`seen list` は `--json` を省略すると表を表示します。
+実際に表を読んだ範囲は `read` の `--record-seen`、`--seen-who`、`--seen-vintage-id` でも追記できます。
+手動一覧を取り込む場合は `seen add` の `--import` に UTF-8 JSON 配列または JSONL を指定し、個別項目とは併用しません。
+ファイルを手で編集すると鎖の検査が止まります。似た系列名は別系列のまま候補として表示します。
+
+## 改定の台帳
+
+台帳は UTF-8 の JSONL（1行1記録）です。次の命令で、利用者が書く8項目だけの短い2行を保存します。`citation` の中には5項目を書きます。空行は入れません。
+版の名前 `vintage_id` は利用者が付ける名前で、改定の種類 `release_kind` とは別です。この例の `DEMO_BENCHMARK` は `comprehensive`、`DEMO_ANNUAL` は `annual` です。
+[台帳に書く値の対応表](05-record-packs.md#台帳に書く値)に、英語の値・日本語の入力別名と選び方をまとめています。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"DEMO_READY\n"} -->
+```sh
+cat > DEMO_ledger.jsonl <<'DEMO_LEDGER'
+{"statistic":"DEMO_STATISTIC","series":"DEMO_SERIES","vintage_id":"DEMO_BENCHMARK","release_date":"2026-07-01","release_kind":"comprehensive","revision_start":"1990","change_types":["reclassification"],"citation":{"title":"DEMO_notice","url":"https://example.invalid/DEMO","locator":"DEMO_section","quote":"DEMO_1990_onward","retrieved":"2026-08-02"}}
+{"statistic":"DEMO_STATISTIC","series":"DEMO_SERIES","vintage_id":"DEMO_ANNUAL","release_date":"2026-08-01","release_kind":"annual","revision_start":"2023","change_types":["data_update"],"citation":{"title":"DEMO_notice","url":"https://example.invalid/DEMO","locator":"DEMO_section","quote":"DEMO_2023_to_2025","retrieved":"2026-08-02"}}
+DEMO_LEDGER
+printf '%s\n' DEMO_READY
+```
+
+成功のとき:
+
+```text
+DEMO_READY
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"ok":true} -->
+```sh
+datumseal ledger validate DEMO_ledger.jsonl --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"ok":true}
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"selected.vintage_id":"DEMO_BENCHMARK"} -->
+```sh
+datumseal ledger asof DEMO_ledger.jsonl --statistic DEMO_STATISTIC --series DEMO_SERIES --date 2026-07-01 --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"selected":{"vintage_id":"DEMO_BENCHMARK"}}
+```
+
+`validate` は全行の項目・重複・改定範囲などを検査します。`asof` は指定日以下で最新の公表日・順番を選び、取り下げを除きます。
+必須項目の欠け・選択肢の外の値は `invalid_record` で止まり、終了コードは1です。
+`revision_end` は任意ですが、省略した終わりは不明のままです。次の `last-revision` は、対象期に重なる範囲を決められず終了1になります。
+
+<!-- DEMO_EXPECT {"exit_code":1,"found":false,"selected":null,"findings.0.code":"unknown_revision_end"} -->
+```sh
+datumseal ledger last-revision DEMO_ledger.jsonl --statistic DEMO_STATISTIC --series DEMO_SERIES --period 1995 --date 2026-09-01 --json
+```
+
+この例で確認する結果（終了1）（JSON の一部）:
+
+```json
+{"exit_code":1,"found":false,"selected":null,"findings":[{"code":"unknown_revision_end"}]}
+```
+
+成功する照会も試すため、この架空の引用の箇所で確認した範囲の終わりを追記します。`DEMO_1990_onward` は終わりなし（`open`）、`DEMO_2023_to_2025` は2025年までを意味する見本です。
+実際の台帳では `unknown_records` の行番号と元の資料を確かめ、根拠がある場合だけ追記してください。省略から終わりを推測しません。
+基準を絞る例のため、任意の `base` に英語の見本名も付けます。次の命令は、この節で作った `DEMO_ledger.jsonl` を更新します。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"DEMO_READY\n"} -->
+```sh
+python3 - <<'PY_DEMO'
+import json
+from pathlib import Path
+path = Path("DEMO_ledger.jsonl")
+rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+for row, end, base in zip(rows, ("open", "2025"), ("DEMO_BASE_2015", "DEMO_BASE_2020")):
+    row.update(revision_end=end, base=base)
+path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+print("DEMO_READY")
+PY_DEMO
+```
+
+成功のとき:
+
+```text
+DEMO_READY
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"selected.vintage_id":"DEMO_BENCHMARK"} -->
+```sh
+datumseal ledger asof DEMO_ledger.jsonl --statistic DEMO_STATISTIC --series DEMO_SERIES --date 2026-09-01 --base DEMO_BASE_2015 --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"selected":{"vintage_id":"DEMO_BENCHMARK"}}
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"selected.vintage_id":"DEMO_BENCHMARK","partial":false} -->
+```sh
+datumseal ledger last-revision DEMO_ledger.jsonl --statistic DEMO_STATISTIC --series DEMO_SERIES --period 1995 --date 2026-09-01 --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"selected":{"vintage_id":"DEMO_BENCHMARK"},"partial":false}
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"selected.vintage_id":"DEMO_ANNUAL","partial":false} -->
+```sh
+datumseal ledger last-revision DEMO_ledger.jsonl --statistic DEMO_STATISTIC --series DEMO_SERIES --period 2024 --date 2026-09-01 --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"selected":{"vintage_id":"DEMO_ANNUAL"},"partial":false}
+```
+
+<!-- DEMO_EXPECT {"exit_code":1,"found":false,"selected":null} -->
+```sh
+datumseal ledger last-revision DEMO_ledger.jsonl --statistic DEMO_STATISTIC --series DEMO_SERIES --period 1980 --date 2026-09-01 --json
+```
+
+この例で確認する結果（終了1）（JSON の一部）:
+
+```json
+{"exit_code":1,"found":false,"selected":null}
+```
+
+`--base` は名前の完全一致で絞ります。基準年からの推測ではありません。
+`last-revision` は年または年Q1〜Q4の対象期と改定範囲が重なる最後の版を選びます。年の一部だけなら `partial: true` です。
+最後の命令は該当する版がない場合で、終了1です。
+
+## 台帳と凍結をつなぐ
+
+凍結時に指定日の版も記録する場合は、台帳を凍結フォルダ内に置き、`--ledger` にその相対パスを指定して `--asof` と併用します。
+台帳の全系列が対象です。追加の系列は `--vintage-series`、基準の絞込みは `--base` で指定できます。
+次の例は台帳をコピーして別の凍結記録を作ります。先の manifest は保持します。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":""} -->
+```sh
+cp DEMO_ledger.jsonl DEMO_study/DEMO_ledger.jsonl
+```
+
+成功のとき:
+
+```text
+（画面への表示はありません）
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"vintages.entries.0.code":"selected","vintages.entries.0.vintage_id":"DEMO_ANNUAL"} -->
+```sh
+datumseal freeze DEMO_study --output DEMO_manifest_vintages.json --document DEMO_plan.md --ledger DEMO_ledger.jsonl --asof 2026-09-01 --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"vintages":{"entries":[{"code":"selected","vintage_id":"DEMO_ANNUAL"}]}}
+```
+
+<!-- DEMO_EXPECT {"exit_code":0,"content_matches":true} -->
+```sh
+datumseal verify DEMO_manifest_vintages.json DEMO_study --json
+```
+
+成功のとき（JSON の一部）:
+
+```json
+{"exit_code":0,"content_matches":true}
+```
+
+## 記録集フォルダ
+
+[記録集の案内と実行例](05-record-packs.md)へ進んでください。空の作業場所で4ファイルの架空の記録集を作り、凍結・検査・照会まで実行できます。
+理由が出たら[終了コードと理由](02-codes.md)、機械処理には[JSON と Schema](03-json.md)を参照してください。
+
+
+## 付記：ソースから使う場合
+
+ソースのルートで `python3 -m datumseal --help` を使えます。
+この方法を使う場合は、例の `datumseal` を `python3 -m datumseal` に読み替えます。

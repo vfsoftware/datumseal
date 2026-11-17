@@ -1,0 +1,46 @@
+{
+  "schema_version": 4,
+  "tool_version": "0.2.0",
+  "created_at": "2026-11-11T00:00:00+00:00",
+  "manifest_sha256": "00d743ab45c130e5cef3ffbd2d61c27d3e2aca15218596d6a50dbc5645d57f37",
+  "unchanged": [
+    {
+      "path": "plan.md",
+      "role": "document",
+      "size": 3,
+      "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }
+  ],
+  "moved": [],
+  "modified": [],
+  "added": [],
+  "removed": [],
+  "content_matches": true,
+  "paths_match": true,
+  "judgment_code": {
+    "status": "not_checked",
+    "files": [],
+    "missing": [],
+    "unexpected": []
+  },
+  "excluded_paths": [],
+  "ignore_rules": [
+    "*.pyc",
+    "*.pyo",
+    ".DS_Store",
+    ".git",
+    ".hg",
+    ".svn",
+    "__pycache__"
+  ],
+  "unicode_normalizations": [],
+  "text_normalize": false,
+  "text_normalized": [],
+  "ambiguous_moves": [],
+  "warnings": [],
+  "type": "verify_result",
+  "generated_at": "2026-11-11T00:00:00Z",
+  "command": "verify",
+  "exit_code": 0,
+  "findings": []
+}

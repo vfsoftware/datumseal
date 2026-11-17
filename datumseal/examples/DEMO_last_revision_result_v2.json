@@ -1,0 +1,99 @@
+{
+  "type": "last_revision_result",
+  "schema_version": 2,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-11-11T00:00:00Z",
+  "command": "ledger last-revision",
+  "exit_code": 0,
+  "findings": [],
+  "query": {
+    "statistic": "DEMO_STATISTIC",
+    "series": "DEMO_SERIES",
+    "period": "1995",
+    "date": "2027-02-01",
+    "base": null
+  },
+  "records": [
+    {
+      "type": "revision_record",
+      "schema_version": 4,
+      "tool_version": "0.2.0",
+      "generated_at": "2026-11-11T14:20:49.013060Z",
+      "command": "ledger validate",
+      "exit_code": 0,
+      "findings": [],
+      "statistic": "DEMO_STATISTIC",
+      "series": "DEMO_SERIES",
+      "vintage_id": "DEMO_V1",
+      "release_date": "2026-07-01",
+      "release_kind": "年次改定",
+      "revision_start": "1990",
+      "revision_end": "open",
+      "change_types": [
+        "数値の更新"
+      ],
+      "citation": {
+        "title": "DEMO_架空資料",
+        "url": "https://example.invalid/demo",
+        "locator": "DEMO_第1節",
+        "quote": "DEMO_架空の更新文。",
+        "retrieved": "2026-07-02"
+      },
+      "verification": {
+        "checked_on": "2027-01-10",
+        "checked_by": "independent_reviewer"
+      },
+      "release_seq": 1
+    }
+  ],
+  "found": true,
+  "selected": {
+    "type": "revision_record",
+    "schema_version": 4,
+    "tool_version": "0.2.0",
+    "generated_at": "2026-11-11T14:20:49.013060Z",
+    "command": "ledger validate",
+    "exit_code": 0,
+    "findings": [],
+    "statistic": "DEMO_STATISTIC",
+    "series": "DEMO_SERIES",
+    "vintage_id": "DEMO_V1",
+    "release_date": "2026-07-01",
+    "release_kind": "年次改定",
+    "revision_start": "1990",
+    "revision_end": "open",
+    "change_types": [
+      "数値の更新"
+    ],
+    "citation": {
+      "title": "DEMO_架空資料",
+      "url": "https://example.invalid/demo",
+      "locator": "DEMO_第1節",
+      "quote": "DEMO_架空の更新文。",
+      "retrieved": "2026-07-02"
+    },
+    "verification": {
+      "checked_on": "2027-01-10",
+      "checked_by": "independent_reviewer"
+    },
+    "release_seq": 1
+  },
+  "partial": false,
+  "unknown_records": [],
+  "conditions": {
+    "release_date_lte": "2027-02-01",
+    "exclude_release_kinds": [
+      "取り下げ"
+    ],
+    "maximize": [
+      "release_date",
+      "release_seq"
+    ],
+    "default_release_seq": 1,
+    "range_match": "overlap_inclusive_quarters",
+    "year_start": "Q1",
+    "year_end": "Q4",
+    "open_end": "unbounded",
+    "unknown_end": "stop_if_newer_or_tied_distinct_version"
+  }
+}

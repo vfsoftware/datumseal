@@ -1,0 +1,588 @@
+{
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "object",
+      "properties": {
+        "statistic": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "series": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])"
+        },
+        "base": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "statistic",
+        "series",
+        "date",
+        "base"
+      ],
+      "additionalProperties": false
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/revision_record"
+      }
+    },
+    "found": {
+      "type": "boolean"
+    },
+    "selected": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/revision_record"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "conditions": {
+      "type": "object",
+      "properties": {
+        "release_date_lte": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])"
+        },
+        "exclude_release_kinds": {
+          "type": "array",
+          "const": [
+            "withdrawal"
+          ]
+        },
+        "maximize": {
+          "type": "array",
+          "const": [
+            "release_date",
+            "release_seq"
+          ]
+        },
+        "default_release_seq": {
+          "type": "integer",
+          "const": 1
+        }
+      },
+      "required": [
+        "release_date_lte",
+        "exclude_release_kinds",
+        "maximize",
+        "default_release_seq"
+      ],
+      "additionalProperties": false
+    },
+    "type": {
+      "type": "string",
+      "const": "asof_result"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 4
+    },
+    "tool_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "const": "ledger asof"
+    },
+    "exit_code": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "record_sources": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "One source index per records entry. Equal lengths require an application-level check."
+    },
+    "selected_source": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "query",
+    "records",
+    "found",
+    "selected",
+    "conditions",
+    "type",
+    "schema_version",
+    "tool_version",
+    "generated_at",
+    "command",
+    "exit_code",
+    "findings",
+    "sources",
+    "record_sources",
+    "selected_source"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "asof_result v4 input sources",
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "stop",
+            "continue"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "where": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "level",
+        "code",
+        "reason",
+        "where"
+      ],
+      "additionalProperties": false
+    },
+    "revision_record": {
+      "title": "revision_record v5 canonical user-authored row",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "statistic",
+        "series",
+        "vintage_id",
+        "release_date",
+        "release_kind",
+        "revision_start",
+        "change_types",
+        "citation"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 5
+        },
+        "tool_version": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Preserves the recorded tool version, including legacy v1 free-form versions."
+        },
+        "statistic": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "series": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "vintage_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "base": {
+          "type": "string"
+        },
+        "release_date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?![\\s\\S])"
+        },
+        "release_seq": {
+          "type": "integer",
+          "default": 1
+        },
+        "release_kind": {
+          "type": "string",
+          "enum": [
+            "preliminary",
+            "annual",
+            "comprehensive",
+            "correction",
+            "withdrawal"
+          ]
+        },
+        "revision_start": {
+          "type": "string",
+          "pattern": "^(?!0000)[0-9]{4}(Q[1-4])?$(?![\\s\\S])"
+        },
+        "change_types": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "reclassification",
+              "method",
+              "source_data",
+              "coverage",
+              "price_only",
+              "data_update",
+              "seasonal_adjustment",
+              "rebasing",
+              "presentation"
+            ]
+          }
+        },
+        "citation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "url",
+            "locator",
+            "quote",
+            "retrieved"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "locator": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "retrieved": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?![\\s\\S])"
+            }
+          }
+        },
+        "note": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "revision_record"
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "exit_code": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        },
+        "revision_end": {
+          "type": "string",
+          "pattern": "^(?:open|(?!0000)[0-9]{4}(?:Q[1-4])?)(?![\\s\\S])",
+          "description": "Optional inclusive end (year means Q4), or open. Omission means unknown, never inferred."
+        },
+        "verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "checked_on",
+            "checked_by"
+          ],
+          "properties": {
+            "checked_on": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])"
+            },
+            "checked_by": {
+              "type": "string",
+              "enum": [
+                "independent_reviewer",
+                "compiler",
+                "automated_check"
+              ]
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "release_kind": {
+                "const": "withdrawal"
+              }
+            },
+            "required": [
+              "release_kind"
+            ]
+          },
+          "then": {},
+          "else": {
+            "properties": {
+              "change_types": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ],
+      "description": "Canonical English record. Input aliases are normalized before validation; omitted schema_version means v5. Envelope fields are optional and checked when present. Old explicit versions use their preserved schemas before canonical v5 output."
+    },
+    "release_kind_input": {
+      "type": "string",
+      "enum": [
+        "preliminary",
+        "annual",
+        "comprehensive",
+        "correction",
+        "withdrawal",
+        "速報",
+        "年次改定",
+        "包括改定・基準改定",
+        "誤りの訂正",
+        "取り下げ"
+      ],
+      "description": "速報 -> preliminary; 年次改定 -> annual; 包括改定・基準改定 -> comprehensive; 誤りの訂正 -> correction; 取り下げ -> withdrawal"
+    },
+    "change_type_input": {
+      "type": "string",
+      "enum": [
+        "reclassification",
+        "method",
+        "source_data",
+        "coverage",
+        "price_only",
+        "data_update",
+        "seasonal_adjustment",
+        "rebasing",
+        "presentation",
+        "区分の付け替え",
+        "測り方の変更",
+        "元データの変更",
+        "範囲の変更",
+        "価格だけ",
+        "数値の更新",
+        "季節調整の更新",
+        "基準年の変更",
+        "表章の変更"
+      ],
+      "description": "区分の付け替え -> reclassification; 測り方の変更 -> method; 元データの変更 -> source_data; 範囲の変更 -> coverage; 価格だけ -> price_only; 数値の更新 -> data_update; 季節調整の更新 -> seasonal_adjustment; 基準年の変更 -> rebasing; 表章の変更 -> presentation"
+    },
+    "group": {
+      "type": "string",
+      "enum": [
+        "classification",
+        "within_classification",
+        "price"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "sha256",
+        "pack_version",
+        "records"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ledger",
+            "pack"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^/\\\\]+(?![\\s\\S])"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "pack_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "records": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "ledger"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pack_version": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "pack_version": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "description": "Filter statistic/series, release_date <= query date; optionally base; exclude withdrawals; maximize (release_date, release_seq), defaulting missing release_seq to 1. No timezone conversion. Distinct vintages or bases tied at the maximum stop with ambiguous_release. records retains all validated ledger rows; selected is one representative row of the chosen vintage and base. Invalid inputs and internal failures use command_error.",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "found": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "selected": {
+            "$ref": "#/$defs/revision_record"
+          },
+          "exit_code": {
+            "const": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "selected": {
+            "type": "null"
+          },
+          "exit_code": {
+            "const": 1
+          },
+          "findings": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "found": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "selected_source": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "selected_source": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

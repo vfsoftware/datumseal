@@ -1,0 +1,121 @@
+{
+  "type": "last_revision_result",
+  "schema_version": 1,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-11-11T00:00:00Z",
+  "command": "ledger last-revision",
+  "exit_code": 0,
+  "findings": [],
+  "query": {
+    "statistic": "DEMO_STATISTIC",
+    "series": "DEMO_SERIES",
+    "period": "1995",
+    "date": "2026-09-01",
+    "base": null
+  },
+  "records": [
+    {
+      "schema_version": 3,
+      "tool_version": "0.2.0",
+      "statistic": "DEMO_STATISTIC",
+      "series": "DEMO_SERIES",
+      "vintage_id": "DEMO_COMPREHENSIVE",
+      "base": "2015年基準",
+      "release_date": "2026-07-01",
+      "release_kind": "年次改定",
+      "revision_start": "1990",
+      "change_types": [
+        "数値の更新"
+      ],
+      "citation": {
+        "title": "DEMO 改定のお知らせ",
+        "url": "https://example.invalid/demo",
+        "locator": "第1節",
+        "quote": "DEMO 系列を更新した。",
+        "retrieved": "2026-07-02"
+      },
+      "type": "revision_record",
+      "generated_at": "2026-11-11T00:00:00Z",
+      "command": "ledger validate",
+      "exit_code": 0,
+      "findings": [],
+      "revision_end": "open",
+      "release_seq": 1
+    },
+    {
+      "schema_version": 3,
+      "tool_version": "0.2.0",
+      "statistic": "DEMO_STATISTIC",
+      "series": "DEMO_SERIES",
+      "vintage_id": "DEMO_ANNUAL",
+      "base": "2020年基準",
+      "release_date": "2026-08-01",
+      "release_kind": "年次改定",
+      "revision_start": "2023",
+      "change_types": [
+        "数値の更新"
+      ],
+      "citation": {
+        "title": "DEMO 改定のお知らせ",
+        "url": "https://example.invalid/demo",
+        "locator": "第1節",
+        "quote": "DEMO 系列を更新した。",
+        "retrieved": "2026-07-02"
+      },
+      "type": "revision_record",
+      "generated_at": "2026-11-11T00:00:00Z",
+      "command": "ledger validate",
+      "exit_code": 0,
+      "findings": [],
+      "revision_end": "2025",
+      "release_seq": 1
+    }
+  ],
+  "found": true,
+  "selected": {
+    "schema_version": 3,
+    "tool_version": "0.2.0",
+    "statistic": "DEMO_STATISTIC",
+    "series": "DEMO_SERIES",
+    "vintage_id": "DEMO_COMPREHENSIVE",
+    "base": "2015年基準",
+    "release_date": "2026-07-01",
+    "release_kind": "年次改定",
+    "revision_start": "1990",
+    "change_types": [
+      "数値の更新"
+    ],
+    "citation": {
+      "title": "DEMO 改定のお知らせ",
+      "url": "https://example.invalid/demo",
+      "locator": "第1節",
+      "quote": "DEMO 系列を更新した。",
+      "retrieved": "2026-07-02"
+    },
+    "type": "revision_record",
+    "generated_at": "2026-11-11T00:00:00Z",
+    "command": "ledger validate",
+    "exit_code": 0,
+    "findings": [],
+    "revision_end": "open",
+    "release_seq": 1
+  },
+  "partial": false,
+  "unknown_records": [],
+  "conditions": {
+    "release_date_lte": "2026-09-01",
+    "exclude_release_kinds": [
+      "取り下げ"
+    ],
+    "maximize": [
+      "release_date",
+      "release_seq"
+    ],
+    "default_release_seq": 1,
+    "range_match": "overlap_inclusive_quarters",
+    "year_start": "Q1",
+    "year_end": "Q4",
+    "open_end": "unbounded",
+    "unknown_end": "stop_if_newer_or_tied_distinct_version"
+  }
+}

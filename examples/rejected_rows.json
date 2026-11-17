@@ -1,0 +1,80 @@
+{
+  "type": "rejected_rows",
+  "schema_version": 1,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-11-11T00:00:00Z",
+  "source": "synthetic.csv",
+  "mode": "report",
+  "sheet": null,
+  "header_row": 1,
+  "end_row": null,
+  "encoding": "utf-8",
+  "status": "ok",
+  "blocked": false,
+  "has_problems": false,
+  "rows_read": 2,
+  "row_counts": {
+    "value": 1,
+    "header": 1,
+    "note": 0,
+    "blank": 0,
+    "rejected": 0
+  },
+  "accepted": [
+    {
+      "number": 2,
+      "cells": [
+        "2023",
+        "…"
+      ],
+      "reason": null,
+      "message": "",
+      "problem": false,
+      "line_end": 2,
+      "kind": "value",
+      "values": [
+        {
+          "raw": "2023",
+          "kind": "text",
+          "value": "2023",
+          "marker": null
+        },
+        {
+          "raw": "…",
+          "kind": "missing",
+          "value": null,
+          "marker": "…"
+        }
+      ]
+    }
+  ],
+  "rejected_rows": [
+    {
+      "number": 1,
+      "cells": [
+        "年",
+        "値"
+      ],
+      "reason": "header",
+      "message": "指定した見出し行です。",
+      "problem": false,
+      "line_end": 1,
+      "kind": "header",
+      "values": [
+        {
+          "raw": "年",
+          "kind": "text",
+          "value": "年",
+          "marker": null
+        },
+        {
+          "raw": "値",
+          "kind": "text",
+          "value": "値",
+          "marker": null
+        }
+      ]
+    }
+  ],
+  "error": null
+}

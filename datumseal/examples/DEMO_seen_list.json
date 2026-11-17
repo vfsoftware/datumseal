@@ -1,0 +1,71 @@
+{
+  "type": "seen_log",
+  "schema_version": 1,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-01-04T00:00:00Z",
+  "command": "seen list",
+  "exit_code": 0,
+  "findings": [
+    {
+      "level": "continue",
+      "code": "similar_series",
+      "reason": "似た系列名があります。別系列として扱います",
+      "where": "series"
+    }
+  ],
+  "kind": "result",
+  "records": [
+    {
+      "type": "seen_log",
+      "schema_version": 1,
+      "tool_version": "0.2.0",
+      "generated_at": "2026-01-03T00:00:00Z",
+      "command": "seen add",
+      "exit_code": 0,
+      "findings": [],
+      "kind": "record",
+      "sequence": 1,
+      "previous_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sha256": "68c55ff3f77c79784cda65ce731154bb20eee035eb6b2dc5b285701a50424b58",
+      "who": "DEMO_READER",
+      "read_tool": "DEMO_TOOL",
+      "source": "manual",
+      "seen_at": "2026-01-01T00:00:00Z",
+      "clock_uncertain": false,
+      "reading": null,
+      "series": "DEMO_SERIES",
+      "period": "2023",
+      "vintage_id": "DEMO_V1"
+    },
+    {
+      "type": "seen_log",
+      "schema_version": 1,
+      "tool_version": "0.2.0",
+      "generated_at": "2026-01-03T00:00:00Z",
+      "command": "seen add",
+      "exit_code": 0,
+      "findings": [],
+      "kind": "record",
+      "sequence": 2,
+      "previous_sha256": "68c55ff3f77c79784cda65ce731154bb20eee035eb6b2dc5b285701a50424b58",
+      "sha256": "fc59157d63a46562117ccb0048d747e8622865d501182390bfbd6cc069ea8ee5",
+      "who": "DEMO_READER",
+      "read_tool": "DEMO_TOOL",
+      "source": "manual",
+      "seen_at": null,
+      "clock_uncertain": false,
+      "reading": null,
+      "series": "DEMO-SERIES",
+      "period": "2024"
+    }
+  ],
+  "matches": [],
+  "exploratory": null,
+  "label": null,
+  "similar_series": [
+    [
+      "DEMO-SERIES",
+      "DEMO_SERIES"
+    ]
+  ]
+}

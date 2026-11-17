@@ -1,0 +1,120 @@
+{
+  "type": "last_revision_result",
+  "schema_version": 4,
+  "tool_version": "0.2.0",
+  "generated_at": "2026-11-12T00:00:00Z",
+  "command": "ledger last-revision",
+  "exit_code": 0,
+  "findings": [],
+  "query": {
+    "statistic": "DEMO_STATISTIC",
+    "series": "DEMO_SERIES",
+    "period": "1995",
+    "date": "2026-08-01",
+    "base": null
+  },
+  "records": [
+    {
+      "statistic": "DEMO_STATISTIC",
+      "series": "DEMO_SERIES",
+      "vintage_id": "DEMO_PRELIMINARY",
+      "release_date": "2026-07-01",
+      "release_kind": "preliminary",
+      "revision_start": "2025",
+      "change_types": [
+        "data_update"
+      ],
+      "citation": {
+        "title": "DEMO_notice",
+        "url": "https://example.invalid/DEMO",
+        "locator": "DEMO_section",
+        "quote": "DEMO_update",
+        "retrieved": "2026-07-02"
+      },
+      "release_seq": 1,
+      "schema_version": 5
+    },
+    {
+      "statistic": "DEMO_STATISTIC",
+      "series": "DEMO_SERIES",
+      "vintage_id": "DEMO_COMPREHENSIVE",
+      "release_date": "2026-08-01",
+      "release_kind": "comprehensive",
+      "revision_start": "1990",
+      "revision_end": "open",
+      "change_types": [
+        "reclassification"
+      ],
+      "citation": {
+        "title": "DEMO_notice",
+        "url": "https://example.invalid/DEMO",
+        "locator": "DEMO_section",
+        "quote": "DEMO_update",
+        "retrieved": "2026-08-02"
+      },
+      "release_seq": 1,
+      "schema_version": 5
+    }
+  ],
+  "found": true,
+  "selected": {
+    "statistic": "DEMO_STATISTIC",
+    "series": "DEMO_SERIES",
+    "vintage_id": "DEMO_COMPREHENSIVE",
+    "release_date": "2026-08-01",
+    "release_kind": "comprehensive",
+    "revision_start": "1990",
+    "revision_end": "open",
+    "change_types": [
+      "reclassification"
+    ],
+    "citation": {
+      "title": "DEMO_notice",
+      "url": "https://example.invalid/DEMO",
+      "locator": "DEMO_section",
+      "quote": "DEMO_update",
+      "retrieved": "2026-08-02"
+    },
+    "release_seq": 1,
+    "schema_version": 5
+  },
+  "partial": false,
+  "unknown_records": [],
+  "conditions": {
+    "release_date_lte": "2026-08-01",
+    "exclude_release_kinds": [
+      "withdrawal"
+    ],
+    "maximize": [
+      "release_date",
+      "release_seq"
+    ],
+    "default_release_seq": 1,
+    "range_match": "overlap_inclusive_quarters",
+    "year_start": "Q1",
+    "year_end": "Q4",
+    "open_end": "unbounded",
+    "unknown_end": "stop_if_newer_or_tied_distinct_version"
+  },
+  "sources": [
+    {
+      "kind": "ledger",
+      "name": "DEMO_vintage_ledger_v5.jsonl",
+      "sha256": "3bc3916240441158d42f17d8b5494f84675ba52d2bce57f3d0d189530c60a6d7",
+      "pack_version": null,
+      "records": 1
+    },
+    {
+      "kind": "pack",
+      "name": "DEMO_pack",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "pack_version": "2027-1",
+      "records": 1
+    }
+  ],
+  "record_sources": [
+    0,
+    1
+  ],
+  "selected_source": 1
+}

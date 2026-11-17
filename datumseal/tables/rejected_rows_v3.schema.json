@@ -1,0 +1,662 @@
+{
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "rejected_rows"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 3
+    },
+    "tool_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|\\+00:00)(?![\\s\\S])"
+    },
+    "source": {
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "strict",
+        "report"
+      ]
+    },
+    "sheet": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "header_row": {
+      "type": "integer"
+    },
+    "end_row": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "encoding": {
+      "enum": [
+        "utf-8",
+        "utf-8-sig",
+        "cp932",
+        null
+      ]
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "review_required",
+        "blocked",
+        "input_error"
+      ]
+    },
+    "blocked": {
+      "type": "boolean"
+    },
+    "has_problems": {
+      "type": "boolean"
+    },
+    "rows_read": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "row_counts": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/counts"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "accepted": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/accepted_row"
+      }
+    },
+    "rejected_rows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rejected_row"
+      }
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "header_rows": {
+      "type": "integer"
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hidden": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "const": "read"
+    },
+    "exit_code": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    }
+  },
+  "required": [
+    "type",
+    "schema_version",
+    "tool_version",
+    "generated_at",
+    "source",
+    "mode",
+    "sheet",
+    "header_row",
+    "end_row",
+    "encoding",
+    "status",
+    "blocked",
+    "has_problems",
+    "rows_read",
+    "row_counts",
+    "accepted",
+    "rejected_rows",
+    "error",
+    "header_rows",
+    "columns",
+    "hidden",
+    "command",
+    "exit_code",
+    "findings"
+  ],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "properties": {
+        "status": {
+          "const": "ok"
+        },
+        "blocked": {
+          "const": false
+        },
+        "has_problems": {
+          "const": false
+        },
+        "rows_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row_counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "error": {
+          "type": "null"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "header_rows": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "status": {
+          "const": "review_required"
+        },
+        "blocked": {
+          "const": false
+        },
+        "has_problems": {
+          "const": true
+        },
+        "rows_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row_counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "error": {
+          "type": "null"
+        },
+        "mode": {
+          "const": "report"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "header_rows": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "status": {
+          "const": "blocked"
+        },
+        "blocked": {
+          "const": true
+        },
+        "has_problems": {
+          "const": true
+        },
+        "rows_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row_counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "error": {
+          "type": "null"
+        },
+        "accepted": {
+          "maxItems": 0
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "header_rows": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "status": {
+          "const": "input_error"
+        },
+        "blocked": {
+          "const": true
+        },
+        "has_problems": {
+          "const": true
+        },
+        "rows_read": {
+          "type": "null"
+        },
+        "row_counts": {
+          "type": "null"
+        },
+        "accepted": {
+          "maxItems": 0
+        },
+        "rejected_rows": {
+          "maxItems": 0
+        },
+        "error": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hidden": {
+          "type": "null"
+        }
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:a3-tablecheck:rejected_rows:3",
+  "title": "rejected_rows v3",
+  "$defs": {
+    "cell": {
+      "type": "object",
+      "properties": {
+        "raw": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "missing",
+            "number"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "null",
+            "number"
+          ]
+        },
+        "marker": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "raw",
+        "kind",
+        "value",
+        "marker"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "value": {
+              "type": "string"
+            },
+            "marker": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "missing"
+            },
+            "value": {
+              "type": "null"
+            },
+            "marker": {
+              "enum": [
+                "…",
+                "-",
+                "x",
+                "***",
+                "△"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "number"
+            },
+            "value": {
+              "type": "number"
+            },
+            "marker": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "row": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "boolean"
+        },
+        "line_end": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "kind": {
+          "enum": [
+            "value",
+            "header",
+            "note",
+            "blank",
+            "rejected",
+            "subtotal"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cell"
+          }
+        },
+        "hidden": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "number",
+        "cells",
+        "reason",
+        "message",
+        "problem",
+        "line_end",
+        "kind",
+        "values",
+        "hidden"
+      ],
+      "additionalProperties": false
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "header": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "note": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blank": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "value",
+        "header",
+        "note",
+        "blank",
+        "rejected"
+      ],
+      "additionalProperties": false
+    },
+    "accepted_row": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/row"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "value",
+                "subtotal"
+              ]
+            },
+            "reason": {
+              "type": "null"
+            },
+            "problem": {
+              "const": false
+            }
+          }
+        }
+      ]
+    },
+    "rejected_row": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/row"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "header",
+                "note",
+                "blank",
+                "rejected",
+                "subtotal"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "stop",
+            "continue"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "where": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "level",
+        "code",
+        "reason",
+        "where"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "review_required"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "const": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "const": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "input_error"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "const": 2
+          }
+        }
+      }
+    }
+  ]
+}
