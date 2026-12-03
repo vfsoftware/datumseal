@@ -41,7 +41,7 @@ def _check_code(frozen, current, selectors):
 
 
 def compare(manifest, root, *, judgment_code=None, exclude=(), text_normalize=False,
-            capture_paths=(), captured_bytes=None):
+            capture_paths=(), captured_bytes=None, _protect_file=None):
     """Compare contents before paths; never execute the selected judgment code.
 
     ``exclude`` can name the current manifest file if it was relocated inside root.
@@ -59,6 +59,8 @@ def compare(manifest, root, *, judgment_code=None, exclude=(), text_normalize=Fa
     text_hashes = []
     capture_options = {} if captured_bytes is None else {
         "capture_paths": capture_paths, "captured_bytes": captured_bytes}
+    if _protect_file is not None:
+        capture_options['_protect_file'] = _protect_file
     current = scan(root, excluded, ignore=patterns, text_hashes=text_hashes, **capture_options)
     old = {_path_key(f["path"]): f for f in manifest["files"]}
     new = {_path_key(f["path"]): f for f in current}

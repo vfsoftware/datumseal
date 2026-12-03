@@ -75,10 +75,11 @@ Datumseal Records は改定の記録集です。直下に `records.jsonl`、`PRO
 <!-- DEMO_PACK_BEGIN -->
 ```sh
 mkdir DEMO_pack
-python3 - <<'PY_DEMO'
+tool_version=$(datumseal --version)
+python3 - "$tool_version" <<'PY_DEMO'
 import json
 from pathlib import Path
-from datumseal.version import TOOL_VERSION
+import sys
 root = Path("DEMO_pack")
 row = dict(
     statistic="DEMO_STATISTIC", series="DEMO_SERIES", vintage_id="DEMO_V1",
@@ -91,15 +92,15 @@ row = dict(
 (root / "PROVENANCE.md").write_text(
     "Source: DEMO_source. Transformation by: DEMO_compiler, fabricated rows.\n"
     "Disclaimer: DEMO_example only. Contact: DEMO_contact (fictional).\n", encoding="utf-8")
-pack = dict(schema_version=2, tool_version=TOOL_VERSION, pack_version="2027-1",
+pack = dict(schema_version=2, tool_version=sys.argv[1], pack_version="2027-1",
     pack_year=2027, pack_seq=1, published_on="2027-01-15", supersedes=None,
     record_schema="record.v5", statistics=["DEMO_STATISTIC"])
 (root / "pack.json").write_text(json.dumps(pack, ensure_ascii=False) + "\n", encoding="utf-8")
 PY_DEMO
-python3 -m datumseal freeze DEMO_pack --output DEMO_pack/manifest.json --json
-python3 -m datumseal ledger validate DEMO_pack --json
-python3 -m datumseal ledger asof DEMO_pack --statistic DEMO_STATISTIC --series DEMO_SERIES --date 2027-02-01 --json
-python3 -m datumseal ledger last-revision DEMO_pack --statistic DEMO_STATISTIC --series DEMO_SERIES --period 1995 --date 2027-02-01 --json
+datumseal freeze DEMO_pack --output DEMO_pack/manifest.json --json
+datumseal ledger validate DEMO_pack --json
+datumseal ledger asof DEMO_pack --statistic DEMO_STATISTIC --series DEMO_SERIES --date 2027-02-01 --json
+datumseal ledger last-revision DEMO_pack --statistic DEMO_STATISTIC --series DEMO_SERIES --period 1995 --date 2027-02-01 --json
 ```
 
 成功のとき（JSON の一部）:

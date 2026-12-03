@@ -194,6 +194,17 @@ def _quarter(period: str, *, end: bool = False) -> int:
     return int(period[:4]) * 4 + (int(period[-1]) - 1 if "Q" in period else 3 if end else 0)
 
 
+def _selected_version_lines(records, selected):
+    """Return one-based positions of non-withdrawals in the selected version."""
+    def identity(row):
+        return (row['statistic'], row['series'], row['release_date'], row['release_seq'],
+                row['vintage_id'], row.get('base', ''))
+
+    selected_identity = identity(selected)
+    return [line for line, row in enumerate(records, 1)
+            if row['release_kind'] != 'withdrawal' and identity(row) == selected_identity]
+
+
 def _object_without_duplicates(pairs: list) -> dict:
     result = {}
     for key, value in pairs:

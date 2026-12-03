@@ -6,6 +6,7 @@ import stat
 from pathlib import Path, PurePosixPath
 
 import datumseal.ledger
+from datumseal.ledger.ledger import _selected_version_lines
 
 from .envelope import finding
 from .manifest import ManifestError, _path_key, _relative, _stamp
@@ -184,10 +185,7 @@ def freeze_vintages(root, files, *, asof=None, ledger=None, series=(), base=None
                 if note['level'] == 'continue':
                     forwarded = dict(note, where=f'vintages.entries:{len(entries)};{note["where"]}')
                     if note['code'] == 'selected_is_one_of_many':
-                        fields = ('statistic', 'series', 'release_date', 'release_seq', 'vintage_id', 'base')
-                        count = sum(row['release_kind'] != 'withdrawal'
-                                    and all(row.get(field, '') == selected.get(field, '') for field in fields)
-                                    for row in value['records'])
+                        count = len(_selected_version_lines(value['records'], selected))
                         forwarded['reason'] = (
                             f'この版（vintage_id: {selected["vintage_id"]}）には台帳に {count} 件の記録があります。'
                             'manifest が残すのは版の印（vintage_id・公表日・順番）で、'

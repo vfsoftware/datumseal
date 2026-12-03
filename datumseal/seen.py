@@ -8,14 +8,18 @@ import json
 import os
 from pathlib import Path
 import stat
+import sys
+import tempfile
 import unicodedata
 
+from ._seen_access import prepare_replacement, protect_staging_directory, restore_access
 from .contracts import ContractError
 from .envelope import finding
 from .manifest import ManifestError, ManifestStopped
 from .seen_contracts import SCHEMA_VERSION, seen_envelope, validate_contract
 
 MAX_BYTES = 64 * 1024 * 1024
+_STAGED_RECORD = "record"
 ZERO_HASH = "0" * 64
 ENTRY_FIELDS = {"series", "period", "who", "seen_at", "read_tool", "source", "clock_uncertain", "vintage_id", "reading"}
 
@@ -69,11 +73,18 @@ def _json(raw):
 
 @contextmanager
 def _opened(path, *, append=False):
-    flags = (os.O_RDWR | os.O_APPEND | os.O_CREAT) if append else os.O_RDONLY
+    flags = os.O_RDWR if append else os.O_RDONLY
     flags |= os.O_NOFOLLOW | os.O_NONBLOCK
     fd = None
+    finished = False
     try:
-        fd = os.open(path, flags, 0o600)
+        try:
+            fd = os.open(path, flags)
+        except FileNotFoundError:
+            if not append:
+                raise
+            yield None
+            return
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or (append and info.st_nlink != 1):
             raise SeenError("記録先はリンクではない通常ファイルが必要です")
@@ -82,11 +93,18 @@ def _opened(path, *, append=False):
         except BlockingIOError:
             raise SeenError("記録が使用中です。後で再実行してください") from None
         yield fd
+        finished = True
     except OSError:
         raise SeenError("既見記録を読み書きできません") from None
     finally:
         if fd is not None:
-            os.close(fd)
+            try:
+                os.close(fd)
+            except OSError:
+                if append:
+                    _warn_seen_cleanup(finished, "元の記録を閉じる際にエラーが発生しました")
+                elif finished:
+                    raise SeenError("既見記録を閉じられません") from None
 
 
 def _read_bytes(fd):
@@ -153,8 +171,138 @@ def _record(entry, sequence, previous, generated_at, command):
     return row
 
 
-def append_seen(path, entries, *, generated_at=None, command="seen add"):
-    """Validate a whole batch, then append under a nonblocking advisory file lock."""
+def _warn_seen(message):
+    try:
+        print("警告: " + message, file=sys.stderr)
+    except (OSError, ValueError):
+        # A diagnostic failure must not change the operation result.
+        pass
+
+
+def _warn_seen_cleanup(published, message):
+    status = "記録済みです。同じ操作を再実行しないでください。" if published else "今回の既見記録は未確定です。"
+    _warn_seen(status + message)
+
+
+def _remove_staged_file(stage_fd, attempts=1):
+    for _ in range(attempts):
+        try:
+            os.unlink(_STAGED_RECORD, dir_fd=stage_fd)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            continue
+        return True
+    return False
+
+
+def _cleanup_stage(directory, stage_fd, stage_info, staged_file, published):
+    file_remains = staged_file and (published or not _remove_staged_file(stage_fd))
+    if stage_fd is not None:
+        try:
+            os.close(stage_fd)
+        except OSError:
+            _warn_seen_cleanup(published, "準備フォルダを閉じる際にエラーが発生しました")
+    if directory is None:
+        return
+    directory_unverified = stage_info is None
+    if stage_info is not None:
+        try:
+            named_directory = directory.lstat()
+            if (named_directory.st_dev, named_directory.st_ino) == (stage_info.st_dev, stage_info.st_ino):
+                directory.rmdir()
+            else:
+                directory_unverified = True
+        except FileNotFoundError:
+            pass
+        except OSError:
+            directory_unverified = True
+
+    if file_remains or directory_unverified:
+        location = directory.name + (f"/{_STAGED_RECORD}" if file_remains else "")
+        instructions = (
+            "管理担当は更新を止め、名前・所有者・種類を内容を開かずに確認してください。"
+            "記録済みの一時リンクはログとデバイス・inodeが一致することを確認してください。"
+            if published else
+            "管理担当は更新を止め、名前・所有者・種類を内容を開かずに確認し、準備データをログに取り込まないでください。"
+        )
+        _warn_seen_cleanup(published, f"記録先の親フォルダ内に今回の準備物 {location} が残っている可能性があります。{instructions}")
+
+
+def _publish_seen(path, fd, info, raw, payload):
+    directory = None
+    stage_fd = None
+    stage_info = None
+    staged_file = False
+    published = False
+    try:
+        device = path.parent.stat().st_dev
+        directory = Path(tempfile.mkdtemp(dir=path.parent, prefix=".datumseal-"))
+        stage_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        stage_info = os.fstat(stage_fd)
+        try:
+            protect_staging_directory(stage_fd, device)
+        except OSError:
+            raise SeenError("既見記録を保護して準備できないため、更新を停止しました") from None
+        temp_fd = os.open(_STAGED_RECORD, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=stage_fd)
+        staged_file = True
+        with os.fdopen(temp_fd, "wb") as stream:
+            # Readers and writers opening the new pathname must not enter
+            # until publication and staged-link cleanup complete.
+            try:
+                fcntl.flock(temp_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise SeenError("記録が使用中です。後で再実行してください") from None
+            if info is not None:
+                try:
+                    access = prepare_replacement(fd, temp_fd)
+                except OSError:
+                    raise SeenError("既見記録のアクセス制御を確認できないため、更新を停止しました") from None
+            stream.write(raw)
+            stream.write(payload)
+            stream.flush()
+            if info is not None:
+                try:
+                    restore_access(temp_fd, info, access)
+                except OSError:
+                    raise SeenError("既見記録のアクセス制御を保持・確認できないため、更新を停止しました") from None
+            os.fsync(temp_fd)
+            staged = os.fstat(temp_fd)
+            named_stage = os.stat(_STAGED_RECORD, dir_fd=stage_fd, follow_symlinks=False)
+            if (named_stage.st_dev, named_stage.st_ino) != (staged.st_dev, staged.st_ino):
+                staged_file = False
+                raise SeenStopped("検査中に既見記録の一時ファイルが変化しました")
+            if staged.st_nlink != 1:
+                raise SeenStopped("検査中に既見記録の一時ファイルのリンク数が変化しました")
+            if fd is None:
+                os.link(_STAGED_RECORD, path, src_dir_fd=stage_fd, follow_symlinks=False)
+                published = True
+                staged_file = not _remove_staged_file(stage_fd, attempts=2)
+            else:
+                current = os.fstat(fd)
+                try:
+                    named = path.lstat()
+                except FileNotFoundError:
+                    raise SeenStopped("検査中に既見記録が変化しました") from None
+                if ((current.st_size, current.st_mtime_ns, current.st_ctime_ns, current.st_nlink)
+                        != (info.st_size, info.st_mtime_ns, info.st_ctime_ns, 1)
+                        or (named.st_dev, named.st_ino) != (current.st_dev, current.st_ino)):
+                    raise SeenStopped("検査中に既見記録が変化しました")
+                os.replace(_STAGED_RECORD, path, src_dir_fd=stage_fd)
+                published = True
+                staged_file = False
+    except OSError as error:
+        if not published:
+            if isinstance(error, PermissionError):
+                raise SeenError("既見記録の原子更新に必要なファイル・親フォルダの権限を確認してください") from None
+            raise
+        _warn_seen_cleanup(True, "一時ファイルを閉じる際にエラーが発生しました")
+    finally:
+        _cleanup_stage(directory, stage_fd, stage_info, staged_file, published)
+
+
+def append_seen(path, entries, *, generated_at=None, command="seen add", include_history=False):
+    """Validate a batch and publish the complete log under nonblocking locks."""
     generated_at = generated_at or utc_now()
     _time(generated_at)
     entries = list(entries)
@@ -162,10 +310,11 @@ def append_seen(path, entries, *, generated_at=None, command="seen add"):
     for entry in entries:
         _record(entry, 1, ZERO_HASH, generated_at, command)
     if not entries:
-        return []
+        return ([], []) if include_history else []
+    path = Path(path)
     with _opened(path, append=True) as fd:
-        info = os.fstat(fd)
-        raw = _read_bytes(fd)
+        info = os.fstat(fd) if fd is not None else None
+        raw = _read_bytes(fd) if fd is not None else b""
         rows = _decode_log(raw)
         added = []
         previous = rows[-1]["sha256"] if rows else ZERO_HASH
@@ -176,21 +325,12 @@ def append_seen(path, entries, *, generated_at=None, command="seen add"):
         payload = b"".join(_canonical(row) + b"\n" for row in added)
         if len(raw) + len(payload) > MAX_BYTES:
             raise SeenError("既見記録のサイズ上限を超えています")
-        current = os.fstat(fd)
-        named = os.stat(path, follow_symlinks=False)
-        if (current.st_size, current.st_mtime_ns, current.st_ctime_ns) != (info.st_size, info.st_mtime_ns, info.st_ctime_ns) or (named.st_dev, named.st_ino) != (current.st_dev, current.st_ino):
-            raise SeenStopped("検査中に既見記録が変化しました")
-        view = memoryview(payload)
-        while view:
-            written = os.write(fd, view)
-            if written <= 0:
-                raise OSError()
-            view = view[written:]
-        os.fsync(fd)
-    return added
+        committed = (rows + added, added) if include_history else added
+        _publish_seen(path, fd, info, raw, payload)
+    return committed
 
 
-def import_manual(path, source, *, generated_at=None):
+def import_manual(path, source, *, generated_at=None, include_history=False):
     try:
         with Path(source).open("rb") as stream:
             raw = stream.read(MAX_BYTES + 1)
@@ -207,7 +347,7 @@ def import_manual(path, source, *, generated_at=None):
             clean.append(dict(entry, source="manual"))
     except (OSError, ValueError, UnicodeError, RecursionError):
         raise SeenError("手動一覧は UTF-8 JSON 配列または JSON Lines の既見項目が必要です") from None
-    return append_seen(path, clean, generated_at=generated_at)
+    return append_seen(path, clean, generated_at=generated_at, include_history=include_history)
 
 
 def similar_series(rows, extra=()):

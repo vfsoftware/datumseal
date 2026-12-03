@@ -1,5 +1,11 @@
 # 更新履歴 / Changelog
 
+## 0.2.1
+
+- 改定の台帳の保守更新です。指定日時点の版を調べるときと版を凍結するときに、同じ版に属する記録の数え方を共通化しました。 / Maintenance update for revision ledgers. As-of queries and vintage freezing now share the same implementation for counting records that belong to a vintage.
+- 日英の説明書04では、固定版の Stata・R の見本を保存し、引用符で囲んだ絶対パスで実行する手順を案内します。 / The Japanese and English chapter 04 guides explain how to save the versioned Stata and R samples and run them with quoted absolute paths.
+- 日英の説明書05では、記録集の見本が版を CLI から取得します。これにより、`uv tool install` で導入した CLI と普段使う Python が別環境にある場合も見本を実行できます。 / The record-pack example in both chapter 05 guides reads the version from the CLI, so it works when `uv tool install` puts the CLI in a different environment from the Python you normally use.
+
 ## 0.2.0
 
 Datumseal の最初の公開版 / First public release of Datumseal.

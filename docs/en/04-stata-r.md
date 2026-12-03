@@ -3,6 +3,9 @@
 ## Prepare an absolute path and a fresh workspace
 
 [DEMO_call.R](../../examples/stata_r/DEMO_call.R) and [DEMO_call.do](../../examples/stata_r/DEMO_call.do) create a fabricated `DEMO_table.csv`, call the CLI, and read result files.
+
+Open the sample you need in [`examples/stata_r/` at v0.2.0](https://github.com/vfsoftware/datumseal/tree/v0.2.0/examples/stata_r). Select the file, open `Raw`, and save it as `DEMO_call.R` for R or `DEMO_call.do` for Stata. Note the absolute path of the saved file.
+
 Apps launched from the graphical interface do not inherit the terminal's PATH, so use the **absolute path** returned by `which datumseal` in a terminal.
 If it is not found, check the installation location. Set `DEMO_CLI` to that value and `DEMO_DIR` to the absolute path of an existing, new empty directory.
 Keep paths quoted, including spaces and Japanese characters. The samples stop if `DEMO_table.csv`, `DEMO_result.json`, or `DEMO_findings.csv` already exists.
@@ -10,10 +13,10 @@ Use another empty directory to run them again.
 
 ## R sample
 
-After changing to `examples/stata_r/` in a terminal, invoke the sample as follows. `DEMO_CLI` and `DEMO_DIR` contain the values prepared above.
+Run the following command in a terminal. Replace the first argument with the absolute path of the saved `DEMO_call.R` and keep the quotes. `DEMO_CLI` and `DEMO_DIR` contain the values prepared above.
 
 ```text
-Rscript DEMO_call.R "$DEMO_CLI" "$DEMO_DIR"
+Rscript "/absolute/path/to/DEMO_call.R" "$DEMO_CLI" "$DEMO_DIR"
 ```
 
 The sample uses these two commands and environment variables, calling `/bin/sh` through `system2()`. These are excerpts from the actual sample.
@@ -52,11 +55,11 @@ CSV contains only findings, so use `status` for the exit code. A header-only CSV
 
 ## Stata sample
 
-The sample assumes Stata 14 or later with Unicode support. With Stata's working directory set to `examples/stata_r/`,
-replace the two descriptive arguments below with the result of `which datumseal` and the absolute path of a fresh empty directory.
+Run the following command in Stata 14 or later with Unicode support.
+Keep the quotes and replace the three paths, in order, with the absolute path of the saved `DEMO_call.do`, the absolute path returned by `which datumseal`, and the absolute path of a fresh empty directory.
 
 ```text
-do DEMO_call.do "DEMO_CLI_ABSOLUTE_PATH" "DEMO_DIR_ABSOLUTE_PATH"
+do "/absolute/path/to/DEMO_call.do" "DEMO_CLI_ABSOLUTE_PATH" "DEMO_DIR_ABSOLUTE_PATH"
 ```
 
 The sample builds shell-quoted local variables for paths and executes the following. Use the linked sample, including its quoting setup.

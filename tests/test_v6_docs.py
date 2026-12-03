@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import venv
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -186,7 +187,7 @@ class DocumentationTests(unittest.TestCase):
                 self.assertIn(f"docs/{language}/{chapter}", ledger)
         self.assertIn("docs/dev/ledger-development.md", text)
         self.assertIsNone(re.search(r"datumseal/|datumseal/ledger/|datumseal/tables/|examples/|\.schema\.json|```",
-                                    text.replace("https://github.com/vfsoftware/datumseal/blob/v0.2.0/", "")))
+                                    text.replace("https://github.com/vfsoftware/datumseal/blob/v0.2.1/", "")))
         self.assertIsNone(re.search(r"Schema の版の規則|schema_version|record_schema|group_for_change_type|envelope\(|load_schema\(", text))
         self.assertIsNone(re.search(r"物理行|終端|契約版|既見側|決定不能|入手済み|読書き|停止判定|比較不能", text))
         self.assertIsNone(re.search(r"^\|.*(?:preliminary|reclassification|seasonal_adjustment|rebasing|within_classification).*\|$", text, re.M))
@@ -198,10 +199,11 @@ class DocumentationTests(unittest.TestCase):
             if path.name != "05-record-packs.md":
                 self.assertIsNone(re.search(r"^\| (?:preliminary|reclassification|seasonal_adjustment|rebasing) \|", path.read_text(), re.M), path)
 
-    def test_changelog_describes_only_the_first_public_release(self):
+    def test_first_release_changelog_describes_the_initial_release(self):
         text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("最初の公開版 / First public release", text)
-        self.assertIsNone(re.search(r"以前は|加えました|追加しました|Previously|Added|now include", text, re.I))
+        first_release = text.split("\n## 0.2.0\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("最初の公開版 / First public release", first_release)
+        self.assertIsNone(re.search(r"以前は|加えました|追加しました|Previously|Added|now include", first_release, re.I))
 
     def test_bilingual_ledger_exit_explanations_and_invalid_record_row(self):
         for language, stop_terms, error_terms, one, two in (
@@ -586,14 +588,34 @@ if status in ("one", "two"):
                     helpers.mkdir()
                     # sitecustomize is inherited by every Python spawned via sh.
                     (helpers / "sitecustomize.py").write_text('import sys\ndef deny(event, args):\n    if event.startswith("socket."):\n        raise RuntimeError("DEMO_NETWORK_DENIED")\nsys.addaudithook(deny)\n', encoding="utf-8")
-                    for executable, suffix in (("python3", ""), ("datumseal", " -m datumseal")):
+                    shell_python = sys.executable
+                    if name == "05-record-packs.md":
+                        # Model uv tool install: the CLI can import Datumseal, the shell's Python cannot.
+                        plain_env = Path(directory) / "DEMO_python"
+                        venv.EnvBuilder().create(plain_env)
+                        shell_python = str(plain_env / "bin" / "python3")
+                    for executable, interpreter, suffix in (
+                        ("python3", shell_python, ""), ("datumseal", sys.executable, " -m datumseal")
+                    ):
                         wrapper = helpers / executable
-                        wrapper.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " -B" + suffix + ' "$@"\n', encoding="utf-8")
+                        environment = ""
+                        if name == "05-record-packs.md" and executable == "python3":
+                            environment = "PYTHONPATH=" + shlex.quote(str(helpers)) + " "
+                        wrapper.write_text("#!/bin/sh\n" + environment + "exec "
+                                           + shlex.quote(interpreter) + " -B" + suffix + ' "$@"\n',
+                                           encoding="utf-8")
                         wrapper.chmod(0o700)
                     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=os.pathsep.join((str(helpers), str(ROOT))), TMPDIR=directory, PATH=str(helpers) + os.pathsep + os.environ.get("PATH", ""))
                     probe = subprocess.run(["/bin/sh", "-c", "python3 -c 'import socket; socket.socket()'"], cwd=work, env=env, capture_output=True, text=True, timeout=10)
                     self.assertNotEqual(probe.returncode, 0)
                     self.assertIn("DEMO_NETWORK_DENIED", probe.stderr)
+                    if name == "05-record-packs.md":
+                        probe = subprocess.run(
+                            ["python3", "-c", "import datumseal"], cwd=work, env=env,
+                            capture_output=True, text=True, timeout=10,
+                        )
+                        self.assertNotEqual(probe.returncode, 0)
+                        self.assertIn("No module named 'datumseal'", probe.stderr)
                     for expected, script, (output_kind, excerpt) in examples:
                         with self.subTest(language=language, chapter=name, example=executed):
                             self.assertTrue(script)

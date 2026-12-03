@@ -1,6 +1,7 @@
 """Presentation copies of C0 results; no new result or schema type."""
 import argparse
 import csv
+from contextvars import ContextVar
 from dataclasses import dataclass
 import io
 import json
@@ -8,6 +9,10 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+
+
+# Carries CLI output protection into nested pack reads, including freeze.
+active_output = ContextVar("active_output", default=None)
 
 
 class OutputUsageError(ValueError):
@@ -43,6 +48,8 @@ class OutputRequest:
     format: str | None = None
     force: bool = False
     ready: bool = False
+    replace_allowed: bool = True
+    seen_recorded: bool | None = None
 
     @classmethod
     def from_args(cls, args):
@@ -66,11 +73,23 @@ class OutputRequest:
             for name in ("input", "manifest", "ledger", "log", "manual_input",
                          "output", "markdown_output", "record_seen"):
                 other = getattr(args, name, None)
-                if name == "ledger" and other is not None and args.canonical == "freeze":
-                    other = args.root / other
-                if isinstance(other, (str, Path)) and _same_path(self.path, Path(other)):
-                    raise OutputUsageError("結果の保存先には入力・記録先と別のファイルが必要です")
+                if name == "ledger" and other is not None:
+                    sources = [args.root / other] if args.canonical == "freeze" else other
+                    for source in sources:
+                        source = Path(source)
+                        self.protect(source)
+                        if source.is_dir():
+                            from .ledger.pack import _FILES
+                            for filename in _FILES:
+                                self.protect(source / filename)
+                elif isinstance(other, (str, Path)):
+                    self.protect(Path(other))
         self.ready = True
+
+    def protect(self, path):
+        if _same_path(self.path, path):
+            self.ready = False
+            raise OutputUsageError("結果の保存先には入力・記録先と別のファイルが必要です")
 
     @property
     def active(self):
@@ -116,7 +135,7 @@ def serialize_result(value, format):
     return stream.getvalue()
 
 
-def atomic_write(path, text, force):
+def atomic_write(path, text, force, *, cleanup_notice=None):
     """Publish a complete sibling temp file; link provides no-clobber semantics."""
     temporary = None
     try:
@@ -133,7 +152,12 @@ def atomic_write(path, text, force):
             os.link(temporary, path)
     finally:
         if temporary is not None:
-            temporary.unlink(missing_ok=True)
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                if cleanup_notice is None:
+                    raise
+                cleanup_notice(temporary.name)
 
 
 def emit_output(request, value, *, json_requested=False):
@@ -146,13 +170,33 @@ def emit_output(request, value, *, json_requested=False):
     try:
         rendered = serialize_result(value, format)
         if request.path is not None:
-            atomic_write(request.path, rendered, request.force)
+            cleanup = {}
+            if request.seen_recorded is not None:
+                from .seen import _warn_seen_cleanup
+
+                def notice(name):
+                    _warn_seen_cleanup(
+                        request.seen_recorded,
+                        f"結果出力先の親フォルダに今回の一時出力 {name} が残っている可能性があります。"
+                        "管理担当は名前・所有者・種類を内容を開かずに確認してください。",
+                    )
+
+                cleanup["cleanup_notice"] = notice
+            try:
+                atomic_write(request.path, rendered, request.force and request.replace_allowed, **cleanup)
+            except FileExistsError:
+                if not request.force or request.replace_allowed:
+                    raise
+                print("エラー: " + value.get("error", "既存の出力先を保護しました"), file=sys.stderr)
+                return value["exit_code"] or 2
             # Escape control characters to keep the acknowledgement one line.
             display = str(request.path).replace("\r", "\\r").replace("\n", "\\n")
             print(display)
         else:
             sys.stdout.write(rendered)
     except (OSError, UnicodeError):
+        if request.seen_recorded is not None:
+            raise
         print("エラー: 結果を保存・出力できません。出力先と書込み権限を確認してください", file=sys.stderr)
         return 2
     return value["exit_code"]

@@ -2,6 +2,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -305,9 +306,15 @@ class PackReadmeTests(unittest.TestCase):
         match = re.search(r"<!-- DEMO_PACK_BEGIN -->\s*```sh\n(.*?)```", readme, re.S)
         self.assertIsNotNone(match, "copyable pack commands missing")
         with tempfile.TemporaryDirectory(prefix=".a2-pack-readme-test-", dir=ROOT) as directory:
-            script = match[1].replace("python3 -m datumseal", shlex.quote(sys.executable) + " -B -S -m datumseal")
-            env = dict(__import__("os").environ, PYTHONPATH=str(ROOT))
-            run = subprocess.run(["/bin/sh", "-eu", "-c", script], cwd=directory,
+            launcher = Path(directory) / "datumseal"
+            launcher.write_text(
+                "#!/bin/sh\nexec " + shlex.quote(sys.executable) + ' -B -S -m datumseal "$@"\n',
+                encoding="utf-8",
+            )
+            launcher.chmod(0o700)
+            env = dict(os.environ, PYTHONPATH=str(ROOT),
+                       PATH=directory + os.pathsep + os.environ.get("PATH", os.defpath))
+            run = subprocess.run(["/bin/sh", "-eu", "-c", match[1]], cwd=directory,
                                  env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             results = [json.loads(line) for line in run.stdout.splitlines()]

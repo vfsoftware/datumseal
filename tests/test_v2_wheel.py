@@ -31,6 +31,7 @@ datumseal/tables/rejected_rows_v3.schema.json
 datumseal/tables/schema.py
 datumseal/__init__.py
 datumseal/__main__.py
+datumseal/_seen_access.py
 datumseal/cli.py
 datumseal/comparison.py
 datumseal/contracts.py

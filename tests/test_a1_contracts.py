@@ -130,7 +130,7 @@ class ContractTests(unittest.TestCase):
     def test_library_outputs_pass_contracts_with_utc_version_and_integrity(self):
         manifest = freeze(self.root, documents=["plan.md"])
         self.contracts.validate_contract(manifest, "manifest")
-        self.assertEqual(manifest["tool_version"], "0.2.0")
+        self.assertEqual(manifest["tool_version"], "0.2.1")
         result = compare(manifest, self.root)
         self.contracts.validate_contract(result, "verify_result")
         self.assertEqual(result["manifest_sha256"], manifest["manifest_sha256"])

@@ -14,6 +14,7 @@ from datumseal import freeze, write_manifest
 from datumseal.cli import main
 from datumseal.contracts import load_schema, validate_contract
 from datumseal.ledger import asof, last_revision, validate_ledger, group_for_change_type
+from tests.helpers import project_tool_version
 from tests.test_ledger import ROOT, record
 
 
@@ -212,6 +213,7 @@ class UserInputTests(unittest.TestCase):
         self.assertEqual(ledger, (ROOT / "datumseal/examples/DEMO_vintage_ledger_v5.jsonl").read_text(encoding="utf-8"))
         commands = [line for line in readme.splitlines() if line.startswith("datumseal ledger ")]
         self.assertEqual(len(commands), 3)
+        version = project_tool_version()
         for line, kind in zip(commands, ("ledger", "asof", "last_revision")):
             out = io.StringIO()
             with redirect_stdout(out), redirect_stderr(io.StringIO()):
@@ -221,7 +223,7 @@ class UserInputTests(unittest.TestCase):
             demo = json.loads((ROOT / f"datumseal/examples/DEMO_{kind}_result_v4.json").read_text())
             value.pop("generated_at")
             demo.pop("generated_at")
-            self.assertEqual(value, demo)
+            self.assertEqual(value, dict(demo, tool_version=version))
 
     def test_optional_envelope_is_validated_when_present(self):
         self.write(short_row(schema_version=5, type="revision_record", command="ledger validate", findings=[], exit_code=0))

@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import tempfile
+import tomllib
 from zipfile import ZipFile
 from xml.sax.saxutils import escape
 from xml.etree import ElementTree as ET
@@ -31,6 +32,12 @@ def _cleanup_fixture_directories():
 
 
 atexit.register(_cleanup_fixture_directories)
+
+
+def project_tool_version():
+    """Read the release expectation independently of the package under test."""
+    with (ROOT / "pyproject.toml").open("rb") as stream:
+        return tomllib.load(stream)["project"]["version"]
 
 
 def assert_conserved(report, expected_count):

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from datumseal.contracts import load_schema, validate_contract
 from datumseal.envelope import envelope
+from tests.helpers import project_tool_version
 from tests.test_ledger import ROOT, record
 
 
@@ -266,6 +267,7 @@ class RevisionTests(unittest.TestCase):
         demo["conditions"]["exclude_release_kinds"] = ["withdrawal"]
         for row in [*demo["records"], demo["selected"]]:
             row.update(schema_version=5, release_kind="annual", change_types=["data_update"])
+        demo["tool_version"] = project_tool_version()
         self.assertEqual({k: v for k, v in value.items() if k != "generated_at"},
                          {k: v for k, v in demo.items() if k != "generated_at"})
 

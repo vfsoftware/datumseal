@@ -5,7 +5,7 @@ import re
 
 from datumseal.envelope import envelope, finding
 
-from .ledger import result_with_source
+from .ledger import _selected_version_lines, result_with_source
 
 
 def _issue_finding(level, issue):
@@ -39,13 +39,7 @@ def _valid_query(statistic, series, d, base):
 
 def _selected_version_findings(bundle, selected):
     """Describe representative selection without changing the selected record."""
-    def identity(row):
-        return (row['statistic'], row['series'], row['release_date'], row['release_seq'],
-                row['vintage_id'], row.get('base', ''))
-
-    selected_identity = identity(selected)
-    lines = [line for line, row in enumerate(bundle.validated.records, 1)
-             if row['release_kind'] != 'withdrawal' and identity(row) == selected_identity]
+    lines = _selected_version_lines(bundle.validated.records, selected)
     if len(lines) < 2:
         return []
     return [finding('continue', 'selected_is_one_of_many',

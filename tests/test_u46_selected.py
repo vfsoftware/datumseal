@@ -6,7 +6,7 @@ from datumseal import freeze
 from datumseal.contracts import load_schema, validate_contract
 from datumseal.manifest import validate_manifest
 from datumseal.registry import REGISTRY
-from tests.helpers import ROOT, fixture_directory
+from tests.helpers import ROOT, fixture_directory, project_tool_version
 from tests import test_u46_multi as multi
 from tests.test_u46_registry import invoke
 from tests.test_u46_sources import demo_row, official_validator
@@ -287,6 +287,7 @@ class SelectedRecordTests(unittest.TestCase):
             where='vintages.entries:0')])
 
     def test_v4_selection_examples_match_actual_output(self):
+        version = project_tool_version()
         for kind in ('asof_result', 'last_revision_result'):
             for suffix in ('_v4', '_multi_v4'):
                 name = f'DEMO_{kind}{suffix}.json'
@@ -316,4 +317,4 @@ class SelectedRecordTests(unittest.TestCase):
                         value.pop('generated_at')
                         for source in value['sources']:
                             source.pop('sha256')
-                    self.assertEqual(actual, expected)
+                    self.assertEqual(actual, dict(expected, tool_version=version))

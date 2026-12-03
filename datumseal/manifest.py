@@ -171,7 +171,7 @@ def _hash_file(name, directory_fd, *, capture=False):
 
 
 def scan(root, exclude=(), *, ignore=(), text_hashes=None,
-         capture_paths=(), captured_bytes=None):
+         capture_paths=(), captured_bytes=None, _protect_file=None):
     """Read every regular file, never silently skipping unreadable entries.
 
     If a ``captured_bytes`` mapping is supplied, store the raw hashed bytes
@@ -210,6 +210,8 @@ def scan(root, exclude=(), *, ignore=(), text_hashes=None,
                         os.close(child)
                 elif stat.S_ISREG(mode):
                     if key not in excluded:
+                        if _protect_file is not None:
+                            _protect_file(root / rel)
                         if key in capture_keys:
                             hashes = _hash_file(item.name, directory_fd, capture=True)
                             captured_bytes[rel] = hashes.pop("content")
@@ -245,7 +247,7 @@ def select(files, selectors):
 
 
 def freeze(root, *, documents=(), code=(), data=(), exclude=(), ignore=(), default_ignores=True,
-           asof=None, ledger=None, vintage_series=(), base=None):
+           asof=None, ledger=None, vintage_series=(), base=None, _protect_file=None):
     """Return a new manifest; role selectors are root-relative POSIX paths."""
     excluded = _unique_paths(exclude)
     patterns = rules([*(DEFAULT_IGNORES if default_ignores else ()), *ignore])
@@ -254,7 +256,8 @@ def freeze(root, *, documents=(), code=(), data=(), exclude=(), ignore=(), defau
         raise ManifestError('--asof と --ledger は併せて指定してください')
     pack = inspect_vintage_pack(root, ledger) if ledger is not None else None
     text_hashes = []
-    files = scan(root, excluded, ignore=patterns, text_hashes=text_hashes)
+    guard = {} if _protect_file is None else {'_protect_file': _protect_file}
+    files = scan(root, excluded, ignore=patterns, text_hashes=text_hashes, **guard)
     vintages, vintage_findings = freeze_vintages(root, files, asof=asof, ledger=ledger,
                                               series=vintage_series, base=base, pack=pack)
     roles = {}

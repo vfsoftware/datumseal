@@ -33,6 +33,8 @@ With multiple inputs, a stop finding's `where` starts with `source:<i>;`, where 
 `--out` saves result JSON by default; `--format csv` emits a copy containing only findings.
 CSV has no `exit_code`. `--json` and `--format csv` cannot be combined.
 Changing the output format preserves the command exit code; a failure to save or emit output exits 2.
+If the command exits with status 2 and standard error reports that the update was recorded, the log update is committed and displaying or saving the result failed. Use `seen list` to check the log. Regardless of what it shows, do not repeat the same update.
+A cleanup-only failure reports the commit status on standard error and preserves the operation’s exit code.
 
 | Situation | code | Exit code | Remedy |
 | --- | --- | --- | --- |

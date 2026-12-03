@@ -8,10 +8,11 @@ import sys
 from . import ManifestError, compare, freeze, load_manifest, write_manifest
 from .markdown import manifest_markdown, write_markdown
 from .manifest import ManifestStopped
+from .seen import _warn_seen
 from .seen_cli import (validate_contract, register_seen, add_read_seen_arguments, record_read)
 from .envelope import envelope, finding
 from .registry import register_schemas
-from .output import (OutputRequest, OutputUsageError, register_output_arguments,
+from .output import (OutputRequest, OutputUsageError, active_output, register_output_arguments,
                      recover_output_request, emit_output, result_paths)
 from datumseal.ledger import asof
 
@@ -179,11 +180,13 @@ def _read(args):
     from datumseal.tables.cli import build_report
     value, _ = build_report(args)
     if args.record_seen is not None:
-        record_read(args, value)
+        args._output_request.seen_recorded = False
+        args._output_request.seen_recorded = record_read(args, value)
     return value, None
 
 
 def _freeze(args):
+    guard = _scan_output_guard(args)
     outputs = [args.output] + ([args.markdown_output] if args.markdown_output else [])
     for output in outputs:
         if output.exists() or output.is_symlink():
@@ -194,7 +197,8 @@ def _freeze(args):
     manifest = freeze(args.root, documents=args.document, code=args.code, data=args.data,
                       exclude=internal, ignore=args.ignore,
                       asof=args.asof, ledger=args.ledger, vintage_series=args.vintage_series, base=args.base,
-                      default_ignores=not args.no_default_ignores)
+                      default_ignores=not args.no_default_ignores, **guard)
+    args._output_request.replace_allowed = True
     write_manifest(manifest, args.output)
     if args.markdown_output:
         write_markdown(manifest, args.markdown_output)
@@ -205,11 +209,23 @@ def _verify(args):
     if args.command == "compare":
         print("非推奨: compare は verify を使用してください。", file=sys.stderr)
     root = args.root if args.root is not None else args.manifest.parent
+    guard = _scan_output_guard(args)
     manifest = load_manifest(args.manifest)
     internal = _inside(args.manifest, root)
     report = compare(manifest, root, judgment_code=args.judgment_code,
-                     exclude=[internal] if internal else [], text_normalize=args.text_normalize)
+                     exclude=[internal] if internal else [], text_normalize=args.text_normalize,
+                     **guard)
+    args._output_request.replace_allowed = True
     return report, _human_report(report)
+
+
+def _scan_output_guard(args):
+    output = args._output_request
+    if output.path is None or not output.force:
+        return {}
+    # Until the inventory is known, even an error result must not replace a file.
+    output.replace_allowed = False
+    return {"_protect_file": output.protect}
 
 
 def _asof(args):
@@ -246,6 +262,30 @@ def _command_hint(argv):
     return "datumseal"
 
 
+def _report_seen_output_failure(recorded, original_error=None):
+    message = "結果の表示・保存を完了できませんでした。"
+    if recorded:
+        _warn_seen("記録済みです。" + message + "同じ操作を再実行せず、seen list で確認してください")
+    else:
+        if original_error:
+            _warn_seen(original_error)
+        _warn_seen("今回の既見記録は未確定です。" + message)
+    # A failed buffered stdout write can throw again at interpreter shutdown,
+    # changing the exit status after we acknowledged the committed update.
+    if sys.stdout is sys.__stdout__:
+        try:
+            sys.stdout.flush()
+        except OSError:
+            try:
+                with open(os.devnull, "wb") as sink:
+                    os.dup2(sink.fileno(), sys.stdout.fileno())
+            except (OSError, ValueError):
+                pass
+        except ValueError:
+            pass
+    return 2
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv == ["--version"]:
@@ -265,31 +305,49 @@ def main(argv=None):
         json_requested = getattr(args, "json", False)
         output = OutputRequest.from_args(args)
         output.prepare(args)
-        value, human = args.handler(args)
+        args._output_request = output
+        token = active_output.set(output if output.force else None)
+        try:
+            value, human = args.handler(args)
+        finally:
+            active_output.reset(token)
         validate_contract(value, value["type"])
         # ASCII escapes preserve cells/reasons while also supporting ASCII stdout.
         # Serialization failures belong to the same C1 exception boundary.
         if json_requested or default_json:
             serialized = json.dumps(value, ensure_ascii=True, allow_nan=False)
-    except (UsageError, OutputUsageError) as error:
-        value, human = _error(command, 2, str(error), "usage_error"), None
-    except ManifestStopped as error:
-        value, human = _error(command, 1, str(error), "input_stopped"), None
-    except (ManifestError, OSError) as error:
-        # OSError.__str__ can contain absolute paths. Do not serialize it.
-        reason = str(error) if isinstance(error, ManifestError) else "入力または出力を読み書きできません"
-        if isinstance(error, FileExistsError):
-            reason = "出力先が既に存在します。別の新規ファイルを指定してください"
-        value, human = _error(command, 2, reason, "invalid_input"), None
-    except Exception:
-        value, human = _error(command, 3, "内部の失敗により処理を停止しました", "internal_error"), None
+    except Exception as error:
+        if output is not None and output.seen_recorded:
+            return _report_seen_output_failure(True)
+        if isinstance(error, (UsageError, OutputUsageError)):
+            value = _error(command, 2, str(error), "usage_error")
+        elif isinstance(error, ManifestStopped):
+            value = _error(command, 1, str(error), "input_stopped")
+        elif isinstance(error, (ManifestError, OSError)):
+            # An OSError can contain absolute paths.
+            reason = str(error) if isinstance(error, ManifestError) else "入力または出力を読み書きできません"
+            if isinstance(error, FileExistsError):
+                reason = "出力先が既に存在します。別の新規ファイルを指定してください"
+            value = _error(command, 2, reason, "invalid_input")
+        else:
+            value = _error(command, 3, "内部の失敗により処理を停止しました", "internal_error")
+        human = None
     output = output if output is not None else recover_output_request(argv)
-    if output.active:
-        return emit_output(output, value, json_requested=json_requested)
-    if json_requested or default_json:
-        print(serialized if serialized is not None else json.dumps(value, ensure_ascii=True, allow_nan=False))
-    elif value["type"] == "command_error":
-        print("エラー: " + value["error"], file=sys.stderr)
-    elif human:
-        print(human)
-    return value["exit_code"]
+    try:
+        if output.active:
+            exit_code = emit_output(output, value, json_requested=json_requested)
+        else:
+            exit_code = value["exit_code"]
+            if json_requested or default_json:
+                print(serialized if serialized is not None else json.dumps(value, ensure_ascii=True, allow_nan=False))
+            elif value["type"] == "command_error":
+                print("エラー: " + value["error"], file=sys.stderr)
+            elif human:
+                print(human)
+        if output.seen_recorded is not None:
+            sys.stdout.flush()
+    except Exception:
+        if output.seen_recorded is None:
+            raise
+        return _report_seen_output_failure(output.seen_recorded, value.get("error"))
+    return exit_code

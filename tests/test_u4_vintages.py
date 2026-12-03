@@ -18,6 +18,8 @@ from datumseal.cli import main
 from datumseal.contracts import validate_contract, ContractError, load_schema
 from datumseal.manifest import ManifestError, _digest, validate_manifest
 from datumseal.seen import append_seen, load_seen
+from tests.helpers import project_tool_version
+from tests.test_a1_unicode import seal_fixture
 from tests.test_ledger import record
 from tests.test_u5_jsonschema import Draft202012Validator, make_format_checker
 
@@ -256,6 +258,8 @@ class VintageBoundaryTests(unittest.TestCase):
         self.ledger.write_bytes((examples / 'DEMO_vintage_ledger.jsonl').read_bytes())
         (self.root / 'DEMO_plan.md').write_text('DEMO_plan\n', encoding='utf-8')
         value = self.freeze(documents=['DEMO_plan.md'], vintage_series=[('DEMO_STATISTIC', 'DEMO_ABSENT')])
+        version = project_tool_version()
+        self.assertEqual(value['manifest_sha256'], seal_fixture(dict(value))['manifest_sha256'])
         value['created_at'] = value['generated_at'] = '2026-11-11T00:00:00Z'
         value['manifest_sha256'] = _digest(value)
         # Preserve the historical fixture; compare the new output's v5 field set.
@@ -263,10 +267,12 @@ class VintageBoundaryTests(unittest.TestCase):
         legacy['schema_version'] = 5
         del legacy['vintages']['ledger']['kind']
         legacy['manifest_sha256'] = _digest(legacy)
-        self.assertEqual(legacy, load_manifest(examples / 'DEMO_manifest_v5.json'))
+        expected = load_manifest(examples / 'DEMO_manifest_v5.json')
+        self.assertEqual(legacy, seal_fixture(dict(expected, tool_version=version)))
         from datumseal.seen import check_seen
         result = check_seen(examples / 'DEMO_seen_log.jsonl', manifest=value, now='2026-11-11T00:00:01Z')
-        self.assertEqual(result, json.loads((examples / 'DEMO_seen_vintage_check.json').read_text()))
+        expected_seen = json.loads((examples / 'DEMO_seen_vintage_check.json').read_text())
+        self.assertEqual(result, dict(expected_seen, tool_version=version))
     def test_changes_during_asof_are_refused(self):
         api = datumseal.ledger.asof
         def mutating(*args, **kwargs):

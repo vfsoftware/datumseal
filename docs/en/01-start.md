@@ -22,12 +22,12 @@ This is an example; the final version numbers depend on your environment.
 ### Environments without access to PyPI
 
 If the version is 3.11 or later, install the supplied wheel with
-`uv tool install datumseal-0.2.0-py3-none-any.whl`.
-If uv is unavailable, use `python3 -m pip install --user datumseal-0.2.0-py3-none-any.whl`.
+`uv tool install datumseal-0.2.1-py3-none-any.whl`.
+If uv is unavailable, use `python3 -m pip install --user datumseal-0.2.1-py3-none-any.whl`.
 Use the filename of your distribution. pip and uv install xlrd automatically; it is used only for .xls files.
-The following should display `0.2.0` to confirm installation.
+The following should display `0.2.1` to confirm installation.
 
-<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.2.0\n"} -->
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.2.1\n"} -->
 ```sh
 datumseal --version
 ```
@@ -35,7 +35,7 @@ datumseal --version
 On success:
 
 ```text
-0.2.0
+0.2.1
 ```
 
 ## Read one table: five minutes
@@ -222,6 +222,14 @@ Without a manifest, `seen check` only checks the hash chain. Without `--json`, `
 You can also append the range actually read using `read` with `--record-seen`, `--seen-who`, and `--seen-vintage-id`.
 For manual import, supply a UTF-8 JSON array or JSONL file to `seen add --import`; do not combine it with individual entry fields.
 Editing the log manually breaks the chain check. Similar series names remain separate and are shown as candidates.
+
+### Updating and migrating a shared log
+
+`seen add` (including `--import`) and `read --record-seen` write the complete updated log in a private staging directory under the log’s parent and replace the existing file in one atomic operation. The writer needs read and write access to the log and permission to create the private staging directory and replace the log in its parent directory. An update proceeds only when Datumseal can preserve and verify the original owner, group, mode, and access control list (ACL). If the writer has only append access, or if the required permissions or ACL cannot be verified, the existing log stays intact and the update stops.
+
+To migrate a shared log, an administrator with the required permissions should pause writes and back up the existing log in a protected location. Prepare a destination directory that lets only authorized writers create temporary files and replace the log. Copy the log byte for byte and check that its owner, group, mode, and ACL grant the intended access. Verify that the bytes match and that `seen check` passes before switching readers and writers to the new location.
+
+A failure to display or save the result exits 2. If standard error reports that the update was recorded, the log update is committed. Exit 2 in this case indicates a failure to display or save the result. Use `seen list` to check the log. Regardless of what it shows, do not repeat the same update. If a temporary link remains, an administrator should pause updates, verify that the named link and the log share the same device and inode, and remove only the temporary link. If uncommitted staging items remain, an administrator should pause updates and check the reported location, owner, and file type without opening the contents. Leave the staged data out of the log.
 
 ## Revision ledger
 

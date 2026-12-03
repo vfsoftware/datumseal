@@ -8,6 +8,7 @@ import stat
 import datumseal
 from datumseal.contracts import ContractError, validate_contract
 from datumseal.envelope import finding, record_result_version
+from datumseal.output import active_output
 from .ledger import ValidationResult, _object_without_duplicates, _reject_constant, validate_ledger
 
 
@@ -52,6 +53,12 @@ def inspect_pack(root: Path) -> PackInput:
     """Verify A1 first, then metadata, then the complete ledger. Read only."""
     root = Path(root)
     manifest_path = root / "manifest.json"
+    output = active_output.get()
+    guard = {}
+    if output is not None:
+        replace_allowed = output.replace_allowed
+        output.replace_allowed = False
+        guard = {"_protect_file": output.protect}
     try:
         if root.is_symlink() or manifest_path.is_symlink():
             _stop("pack_manifest", "記録集と manifest はリンクにできません", "manifest.json")
@@ -74,7 +81,7 @@ def inspect_pack(root: Path) -> PackInput:
     try:
         report = datumseal.compare(manifest, root, exclude=["manifest.json"],
                                          capture_paths=("pack.json", "records.jsonl"),
-                                         captured_bytes=payload_bytes)
+                                         captured_bytes=payload_bytes, **guard)
     except (datumseal.ManifestError, OSError, UnicodeError):
         # A1 rejects links without a path. Diagnose the inventory only after
         # its comparison was attempted, to retain the required gate order.
@@ -120,6 +127,8 @@ def inspect_pack(root: Path) -> PackInput:
                   f"pack.json:record_schema;records.jsonl:line:{line}:schema_version")
     if set(metadata["statistics"]) != {row["statistic"] for row in validated.records}:
         _stop("pack_statistics", "statistics と記録に含む統計の一覧が一致しません", "pack.json:statistics")
+    if output is not None:
+        output.replace_allowed = replace_allowed
     return PackInput(records_path, validated, hashlib.sha256(manifest_bytes).hexdigest(),
                      metadata["pack_version"])
 

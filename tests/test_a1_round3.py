@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from datumseal import ManifestError, compare, freeze, load_manifest, write_manifest
 from datumseal.contracts import ContractError, validate_contract
+from tests.helpers import project_tool_version
 from tests.test_a1_freeze import WorkspaceCase
 from tests.test_a1_unicode import seal_fixture
 
@@ -248,23 +249,37 @@ class Round3Tests(WorkspaceCase):
         examples = Path(__file__).resolve().parents[1] / "datumseal" / "examples"
         self.assertTrue((examples / "DEMO_manifest.json").is_file(), "fixed manifest example is missing")
         self.put("plan.md", b"abc")
+        version = project_tool_version()
         frozen = freeze(self.root, documents=["plan.md"])
+        self.assertEqual(frozen["manifest_sha256"], seal_fixture(dict(frozen))["manifest_sha256"])
         frozen["created_at"] = "2026-11-11T00:00:00+00:00"
         frozen["generated_at"] = "2026-11-11T00:00:00Z"
         frozen["schema_version"] = 4  # Preserve the historical v4 JSON/Markdown golden.
         seal_fixture(frozen)
-        expected = json.loads((examples / "DEMO_manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(frozen, expected)
+        expected = load_manifest(examples / "DEMO_manifest.json")
+        self.assertEqual(expected["manifest_sha256"], seal_fixture(dict(expected))["manifest_sha256"])
+        expected_current = seal_fixture(dict(expected, tool_version=version))
+        self.assertEqual(frozen, expected_current)
         record = self.base / "record.json"
         write_manifest(frozen, record)
         rendered = self.cli("markdown", record)
         self.assertEqual(rendered.returncode, 0, rendered.stderr)
-        self.assertEqual(rendered.stdout, (examples / "DEMO_manifest.md").read_text(encoding="utf-8"))
+        expected_markdown = (examples / "DEMO_manifest.md").read_text(encoding="utf-8")
+        for name in ("tool_version", "manifest_sha256"):
+            expected_markdown = expected_markdown.replace(
+                f"| {name} | {expected[name]} |",
+                f"| {name} | {expected_current[name]} |",
+                1,
+            )
+        self.assertEqual(rendered.stdout, expected_markdown)
         report = compare(frozen, self.root)
         report["created_at"] = "2026-11-11T00:00:00+00:00"
         report["generated_at"] = "2026-11-11T00:00:00Z"
         expected_report = json.loads((examples / "DEMO_verify_result.json").read_text(encoding="utf-8"))
-        self.assertEqual(report, expected_report)
+        for name in ("tool_version", "manifest_sha256"):
+            self.assertEqual(expected_report[name], expected[name])
+        self.assertEqual(report, dict(expected_report, tool_version=version,
+                                      manifest_sha256=expected_current["manifest_sha256"]))
         for name, sample in (("manifest", expected), ("verify_result", expected_report)):
             validate_contract(sample, name)
         broken = copy.deepcopy(expected_report)

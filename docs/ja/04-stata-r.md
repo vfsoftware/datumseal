@@ -3,6 +3,9 @@
 ## 絶対パスと新しい作業場所を用意する
 
 [DEMO_call.R](../../examples/stata_r/DEMO_call.R) と [DEMO_call.do](../../examples/stata_r/DEMO_call.do) は、架空の `DEMO_table.csv` を作り、CLI を呼んで結果ファイルを読みます。
+
+使う見本を [v0.2.0 の `examples/stata_r/`](https://github.com/vfsoftware/datumseal/tree/v0.2.0/examples/stata_r) で開きます。ファイルを選んで `Raw` を開き、R なら `DEMO_call.R`、Stata なら `DEMO_call.do` の名前で手元に保存します。保存先の絶対パスを控えてください。
+
 画面から起動したアプリは端末の PATH を受け継がないため、端末の `which datumseal` が返す**絶対パス**を使います。
 見つからなければ導入先を確認してください。以下の `DEMO_CLI` にその値を、`DEMO_DIR` に既存の新しい空フォルダの絶対パスを指定します。
 空白・日本語を含むパスも引用したまま渡します。見本は既存の `DEMO_table.csv`・`DEMO_result.json`・`DEMO_findings.csv` があると止まります。
@@ -10,10 +13,10 @@
 
 ## R の見本
 
-端末で `examples/stata_r/` に移動した場合の呼び方です。`DEMO_CLI` と `DEMO_DIR` は上で用意した値です。
+端末で次の命令を実行します。第1引数は保存した `DEMO_call.R` の絶対パスに置き換え、引用符は残します。`DEMO_CLI` と `DEMO_DIR` は上で用意した値です。
 
 ```text
-Rscript DEMO_call.R "$DEMO_CLI" "$DEMO_DIR"
+Rscript "/absolute/path/to/DEMO_call.R" "$DEMO_CLI" "$DEMO_DIR"
 ```
 
 見本は次の2命令と環境変数を用い、`system2()` から `/bin/sh` を呼びます。抜粋は見本そのものです。
@@ -52,11 +55,11 @@ CSV は findings だけなので、終了コードには `status` を使いま�
 
 ## Stata の見本
 
-Unicode を扱える Stata 14 以上を想定した見本です。Stata の作業場所を `examples/stata_r/` にした場合、
-次の2つの説明用引数を、それぞれ `which datumseal` の結果と新しい空フォルダの絶対パスに置き換えます。
+Unicode を扱える Stata 14 以上で、次の命令を実行します。
+引用符を残したまま、3つのパスを順に、保存した `DEMO_call.do` の絶対パス、`which datumseal` が返した絶対パス、新しい空フォルダの絶対パスに置き換えます。
 
 ```text
-do DEMO_call.do "DEMO_CLI_ABSOLUTE_PATH" "DEMO_DIR_ABSOLUTE_PATH"
+do "/absolute/path/to/DEMO_call.do" "DEMO_CLI_ABSOLUTE_PATH" "DEMO_DIR_ABSOLUTE_PATH"
 ```
 
 見本はパスを引用したローカル変数を組み立て、次を実行します。引用の組立ても含めてリンク先の見本を使ってください。

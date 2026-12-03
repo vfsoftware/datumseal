@@ -46,13 +46,14 @@ def register_seen(commands):
 
 
 def _add(args):
+    args._output_request.seen_recorded = False
     if args.manual_input:
         if any((args.series is not None, args.periods is not None, args.vintage_id is not None,
                 args.who is not None, args.seen_at is not None, args.read_tool is not None, args.clock_uncertain)):
             raise SeenError("手動一覧と個別項目の指定は併用できません")
         if args.manual_input.resolve() == args.log.resolve():
             raise SeenError("取込み元と記録先は別のファイルが必要です")
-        rows = import_manual(args.log, args.manual_input)
+        history, rows = import_manual(args.log, args.manual_input, include_history=True)
     else:
         if not args.series or not args.periods:
             raise SeenError("series と period、または --import が必要です")
@@ -61,9 +62,11 @@ def _add(args):
                     source="manual", clock_uncertain=args.clock_uncertain)
         if args.vintage_id is not None:
             base["vintage_id"] = args.vintage_id
-        rows = append_seen(args.log, [dict(base, period=p) for p in args.periods])
-    # Include the full log to make similar names visible across additions.
-    value = result("seen add", load_seen(args.log))
+        history, rows = append_seen(args.log, [dict(base, period=p) for p in args.periods],
+                                    include_history=True)
+    args._output_request.seen_recorded = True
+    # Use the committed generation, including prior names for suggestions.
+    value = result("seen add", history)
     return value, f"追記しました: {len(rows)} 件\n" + seen_table(value["records"])
 
 
@@ -101,7 +104,7 @@ def record_read(args, report):
     if args.input.resolve() == args.record_seen.resolve():
         raise SeenError("入力表と既見記録先は別のファイルが必要です")
     if report["status"] == "input_error":
-        return
+        return False
     from .seen import utc_now
     from datumseal.tables.core import YEAR
     observed_at = utc_now()
@@ -122,4 +125,4 @@ def record_read(args, report):
             if args.seen_vintage_id is not None:
                 item["vintage_id"] = args.seen_vintage_id
             entries.append(item)
-    append_seen(args.record_seen, entries, generated_at=observed_at, command="read")
+    return bool(append_seen(args.record_seen, entries, generated_at=observed_at, command="read"))

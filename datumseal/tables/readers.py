@@ -6,6 +6,7 @@ Only explicit header merges may supply derived column names; raw cells remain.
 import csv
 import codecs
 from dataclasses import replace
+from heapq import heappop, heappush
 from io import StringIO
 from pathlib import Path, PurePosixPath
 import posixpath
@@ -259,20 +260,32 @@ def _excel_rows(sparse, visibility, previous, merge_ranges, sheet_hidden, header
     header_end = header_row + header_rows - 1
     header_width = max((max(sparse.get(r, ({}, set()))[0], default=0)
                         for r in range(header_row, header_end + 1)), default=0)
-    total_cells = 0
-    merged = set()
-    ranges = []
-    projected = {}
-    for start_row, start_col, last_row, last_col in merge_ranges:
+    # Sort once by start row. Active column masks cannot intersect, so a
+    # range can be removed from the mask as soon as its last row is behind us.
+    active = []
+    occupied = 0
+    merges = sorted(merge_ranges)
+    for start_row, start_col, last_row, last_col in merges:
         if (not 1 <= start_row <= last_row <= MAX_ROWS
                 or not 1 <= start_col <= last_col <= MAX_COLUMNS):
             raise InputError("結合セル範囲が逆順です。")
-        if (last_row - start_row + 1) * (last_col - start_col + 1) > MAX_CELLS:
+        width = last_col - start_col + 1
+        if (last_row - start_row + 1) * width > MAX_CELLS:
             raise InputError("Excelの結合範囲のセル数上限を超えました。")
-        if any(start_row <= er and last_row >= sr and start_col <= ec and last_col >= sc
-               for sr, sc, er, ec in ranges):
+        while active and active[0][0] < start_row:
+            _, expired = heappop(active)
+            occupied ^= expired
+        mask = ((1 << width) - 1) << (start_col - 1)
+        if occupied & mask:
             raise InputError("結合セル範囲が重複しています。列を決められません。")
-        ranges.append((start_row, start_col, last_row, last_col))
+        occupied |= mask
+        heappush(active, (last_row, mask))
+
+    total_cells = 0
+    merge_ends = {}
+    projected = {}
+    last = max(previous, max((r[2] for r in merges), default=0))
+    for start_row, start_col, last_row, last_col in merges:
         if header_row <= start_row <= last_row <= header_end:
             anchor = sparse.get(start_row, ({}, set()))[0].get(start_col, "")
             if not anchor.strip():
@@ -286,16 +299,19 @@ def _excel_rows(sparse, visibility, previous, merge_ranges, sheet_hidden, header
                     projected[r, c] = anchor
             header_width = max(header_width, last_col)
         else:
-            merged.update(range(start_row, last_row + 1))
+            merge_ends[start_row] = merge_ends.get(start_row, 0) + 1
+            merge_ends[last_row + 1] = merge_ends.get(last_row + 1, 0) - 1
     rows = []
-    for number in range(1, max(previous, max((r[2] for r in ranges), default=0)) + 1):
+    merged = 0
+    for number in range(1, last + 1):
+        merged += merge_ends.get(number, 0)
         cells, issues = sparse.get(number, ({}, set()))
         # Excel omits empty cells; pad to the declared header, never truncate.
         width = max(max(cells, default=0), header_width)
         total_cells += width
         if total_cells > MAX_CELLS:
             raise InputError("Excelの展開後セル数の上限を超えました。")
-        issue = "merged_cells" if number in merged else "formula" if "formula" in issues else "excel_error" if issues else None
+        issue = "merged_cells" if merged else "formula" if "formula" in issues else "excel_error" if issues else None
         details = {"merged_cells": "見出し外または見出しをまたぐ結合セルは列を決められないため停止します。", "formula": "数式は評価せず、キャッシュ値も採用しません。Excelで開いて保存し直してください。", "excel_error": "Excelのエラー値を含む行です。"}
         raw_cells = tuple(cells.get(c, "") for c in range(1, width + 1))
         header_cells = tuple(projected.get((number, c), cells.get(c, "")) for c in range(1, width + 1)) if header_row <= number <= header_end else None

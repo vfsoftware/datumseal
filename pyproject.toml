@@ -4,11 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "datumseal"
-version = "0.2.0"
+version = "0.2.1"
 description = "Verification tools for researchers: table reading, freezing and verification of research inputs, and revision ledgers"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY.md"]
 authors = [{name = "VF Software Co., Ltd.", email = "support@vf-software.co.jp"}]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -41,12 +42,11 @@ datumseal = "datumseal.cli:main"
 Homepage = "https://github.com/vfsoftware/datumseal"
 Repository = "https://github.com/vfsoftware/datumseal"
 Issues = "https://github.com/vfsoftware/datumseal/issues"
-Documentation = "https://github.com/vfsoftware/datumseal/blob/v0.2.0/docs/ja/01-start.md"
-Changelog = "https://github.com/vfsoftware/datumseal/blob/v0.2.0/CHANGELOG.md"
+Documentation = "https://github.com/vfsoftware/datumseal/blob/v0.2.1/docs/ja/01-start.md"
+Changelog = "https://github.com/vfsoftware/datumseal/blob/v0.2.1/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["datumseal", "datumseal.ledger", "datumseal.tables"]
-license-files = ["LICENSE", "THIRD_PARTY.md"]
 
 [tool.setuptools.package-data]
 datumseal = ["schemas/*.schema.json", "examples/*"]
