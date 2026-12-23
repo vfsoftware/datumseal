@@ -200,6 +200,7 @@ def _freeze(args):
                       default_ignores=not args.no_default_ignores, **guard)
     args._output_request.replace_allowed = True
     write_manifest(manifest, args.output)
+    args._output_request.record_created = True
     if args.markdown_output:
         write_markdown(manifest, args.markdown_output)
     return manifest, f"凍結しました: {len(manifest['files'])} 件\n記録 SHA-256: {manifest['manifest_sha256']}"
@@ -243,6 +244,7 @@ def _markdown(args):
     text = manifest_markdown(manifest)
     if args.output:
         write_markdown(manifest, args.output)
+        args._output_request.record_created = True
     value = dict(envelope("markdown_result", "markdown"), markdown=text)
     return value, "" if args.output else text.rstrip("\n")
 

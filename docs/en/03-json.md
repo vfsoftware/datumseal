@@ -9,7 +9,7 @@ Help is ordinary text. Invalid arguments or failures before processing may produ
 | --- | --- |
 | type | Result kind, used to select a schema. |
 | schema_version | Schema version for this kind; do not compare numbers across kinds. |
-| tool_version | Executed tool version, currently 0.2.1. |
+| tool_version | Executed tool version, currently 0.2.2. |
 | generated_at | JSON generation time, normally ISO 8601 UTC; distinct from freeze created_at and observation seen_at. |
 | command | read, freeze, verify, ledger validate/asof/last-revision, seen add/check/list, markdown, etc. |
 | exit_code | 0, 1, 2, or 3; check against the process exit status. |
@@ -18,7 +18,7 @@ Help is ordinary text. Invalid arguments or failures before processing may produ
 This is an envelope excerpt. Actual results also require kind-specific fields.
 
 ```json
-{"type":"rejected_rows","schema_version":3,"tool_version":"0.2.1","generated_at":"2026-11-11T00:00:00Z","command":"read","exit_code":0,"findings":[]}
+{"type":"rejected_rows","schema_version":3,"tool_version":"0.2.2","generated_at":"2026-11-11T00:00:00Z","command":"read","exit_code":0,"findings":[]}
 ```
 
 ## Command-to-schema mapping

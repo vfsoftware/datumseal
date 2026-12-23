@@ -1,10 +1,22 @@
 # 更新履歴 / Changelog
 
+## 0.2.2
+
+- `--out` が新しい記録と同じ保存先になる場合は書き込み前に停止し、保存先の表示では制御文字をエスケープします。 / Datumseal now rejects conflicting result and record names before writing and escapes control characters in the displayed result path.
+- 照合や凍結が途中で止まった場合、入力フォルダの外にある以前の結果ファイル（`--out --force`）を、止まったことを示す結果で置き換えます。止まった理由は標準エラーにも出します。 / When verification or freezing stops early, an earlier result file outside the input folders (`--out --force`) is now replaced with a result that shows the stop. The reason is also printed to standard error.
+- 古い結果のファイルを置き換えなかった場合は、その旨を標準エラーに出します。 / When an old result file is kept, standard error now says it was not replaced.
+- `--force` を付けても、入力フォルダの中の既存ファイルは結果で上書きできません（Datumseal が書いた結果を除く）。 / `--force` can no longer overwrite an existing file inside an input folder with a result, except a result written by Datumseal.
+
 ## 0.2.1
 
 - 改定の台帳の保守更新です。指定日時点の版を調べるときと版を凍結するときに、同じ版に属する記録の数え方を共通化しました。 / Maintenance update for revision ledgers. As-of queries and vintage freezing now share the same implementation for counting records that belong to a vintage.
 - 日英の説明書04では、固定版の Stata・R の見本を保存し、引用符で囲んだ絶対パスで実行する手順を案内します。 / The Japanese and English chapter 04 guides explain how to save the versioned Stata and R samples and run them with quoted absolute paths.
 - 日英の説明書05では、記録集の見本が版を CLI から取得します。これにより、`uv tool install` で導入した CLI と普段使う Python が別環境にある場合も見本を実行できます。 / The record-pack example in both chapter 05 guides reads the version from the CLI, so it works when `uv tool install` puts the CLI in a different environment from the Python you normally use.
+- 既見ログの更新は、追記ではなくファイル全体の置き換えになりました。所有者・グループ・モード・アクセス制御リストを保てる場合だけ更新します。共有ログを更新できるのは所有者（または root）です。exFAT などでは新しいログを作成できません。 / Seen logs are now updated by replacing the whole file instead of appending. An update proceeds only when the owner, group, mode, and access control list can be preserved, so only the owner (or root) can update a shared log. A new log cannot be created on file systems such as exFAT.
+- `verify`・`freeze`・記録集の検査の `--out --force` は、入力を上書きしないよう保護されます。途中で止まった場合は既存の結果ファイルが残るため、終了コードを確認してください。 / `--out --force` in `verify`, `freeze`, and record-pack checks protects inputs. An existing result file is kept when a run stops early, so check the exit code.
+- 既見記録の確定後に結果の表示・保存が失敗した場合は、終了2と「記録済み」の警告になります。 / If displaying or saving the result fails after a seen entry is committed, the command exits 2 and warns that the entry was recorded.
+- xlsx の結合セルの検査方法を改めました。誤りが複数ある場合のエラー文が変わることがあります。 / The check of merged cells in xlsx files was reworked. With several errors, the reported message may differ.
+- LICENSE の著作権表示を BETA-15 に改めました。 / The copyright notice in LICENSE now names BETA-15.
 
 ## 0.2.0
 

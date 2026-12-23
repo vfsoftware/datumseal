@@ -187,7 +187,7 @@ class DocumentationTests(unittest.TestCase):
                 self.assertIn(f"docs/{language}/{chapter}", ledger)
         self.assertIn("docs/dev/ledger-development.md", text)
         self.assertIsNone(re.search(r"datumseal/|datumseal/ledger/|datumseal/tables/|examples/|\.schema\.json|```",
-                                    text.replace("https://github.com/vfsoftware/datumseal/blob/v0.2.1/", "")))
+                                    text.replace("https://github.com/vfsoftware/datumseal/blob/v0.2.2/", "")))
         self.assertIsNone(re.search(r"Schema の版の規則|schema_version|record_schema|group_for_change_type|envelope\(|load_schema\(", text))
         self.assertIsNone(re.search(r"物理行|終端|契約版|既見側|決定不能|入手済み|読書き|停止判定|比較不能", text))
         self.assertIsNone(re.search(r"^\|.*(?:preliminary|reclassification|seasonal_adjustment|rebasing|within_classification).*\|$", text, re.M))

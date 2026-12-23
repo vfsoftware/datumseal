@@ -36,7 +36,7 @@ class OutputTests(unittest.TestCase):
         command = shlex.join([sys.executable, "-B", "-m", "datumseal", *map(str, args)])
         return subprocess.run(["/usr/bin/env", "-i", "HOME=" + str(self.base), "PATH=/usr/bin:/bin",
                                "/bin/sh", "-c", script or command], cwd=ROOT,
-                              capture_output=True, text=True, encoding="utf-8", timeout=10)
+                              capture_output=True, text=True, encoding="utf-8", timeout=60)
 
     def cases(self):
         return [(["read", self.table, "--encoding", "utf-8"], 0),

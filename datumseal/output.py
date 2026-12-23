@@ -2,13 +2,22 @@
 import argparse
 import csv
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import io
 import json
 import os
 from pathlib import Path
 import sys
 import tempfile
+import unicodedata
+
+
+# Types that commands emit. An allowlist: files a user writes (revision_record,
+# record_pack) must never be taken for an earlier result.
+_RESULT_TYPES = ("verify_result", "rejected_rows", "asof_result", "ledger_result",
+                 "last_revision_result", "command_error", "markdown_result",
+                 "schemas_result", "seen_log", "manifest")
+_NOT_REPLACED = "出力先の既存ファイルは置き換えていません（今回の結果ではありません）"
 
 
 # Carries CLI output protection into nested pack reads, including freeze.
@@ -33,6 +42,58 @@ def register_output_arguments(parser):
                 register_output_arguments(child)
 
 
+def _inside_folder(path, folder):
+    """True when path's directory entry is below folder, also through links."""
+    for parent in (path.parent.resolve() / path.name).parents:
+        try:
+            if parent.samefile(folder):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _input_folders(args):
+    """Folders whose every file may be an input of this command."""
+    canonical = getattr(args, "canonical", None) or ""
+    if canonical == "verify":
+        return [args.root if args.root is not None else args.manifest.parent]
+    if canonical == "freeze":
+        return [args.root]
+    if canonical.startswith("ledger "):
+        return [Path(item) for item in args.ledger if Path(item).is_dir()]
+    return []
+
+
+def _is_result_copy(path, command):
+    """True only for bytes exactly as serialize_result() writes them."""
+    try:
+        if path.is_symlink() or not path.is_file():
+            return False
+        text = path.read_bytes().decode("utf-8")
+        if text.startswith("level,code,reason,where\r\n"):
+            rows = list(csv.DictReader(io.StringIO(text, newline="")))
+            return (all(row["level"] in ("stop", "continue") for row in rows)
+                    and serialize_result({"findings": rows}, "csv") == text)
+        value = json.loads(text)
+        kind = value["type"]
+        # A saved freeze record may have been copied here; only freeze replaces one.
+        if kind not in _RESULT_TYPES or (kind == "manifest" and command != "freeze"):
+            return False
+        if kind == "seen_log" and value.get("kind") != "result":
+            return False
+        return "exit_code" in value and serialize_result(value, "json") == text
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, csv.Error):
+        return False
+
+
+def _stop_reason(value):
+    if value.get("error"):
+        return value["error"]
+    reasons = [item["reason"] for item in value.get("findings", ()) if item["level"] == "stop"]
+    return " / ".join(list(dict.fromkeys(reasons))[:3])
+
+
 def _same_path(left, right):
     if left.resolve() == right.resolve():
         return True
@@ -40,6 +101,14 @@ def _same_path(left, right):
         return left.samefile(right)
     except OSError:
         return False
+
+
+def _record_name(path):
+    return unicodedata.normalize("NFC", path.name).casefold()
+
+
+class _OutputCollision(Exception):
+    pass
 
 
 @dataclass
@@ -50,6 +119,9 @@ class OutputRequest:
     ready: bool = False
     replace_allowed: bool = True
     seen_recorded: bool | None = None
+    in_input_folder: bool = False
+    record_created: bool = False
+    protected: list[Path] = field(default_factory=list)
 
     @classmethod
     def from_args(cls, args):
@@ -83,12 +155,24 @@ class OutputRequest:
                             for filename in _FILES:
                                 self.protect(source / filename)
                 elif isinstance(other, (str, Path)):
-                    self.protect(Path(other))
+                    record = name in ("output", "markdown_output", "record_seen") or (
+                        name == "log" and args.canonical == "seen add")
+                    self.protect(Path(other), record=record)
+            self.in_input_folder = any(_inside_folder(self.path, folder) for folder in _input_folders(args))
+            if (self.force and self.in_input_folder and (self.path.exists() or self.path.is_symlink())
+                    and not _is_result_copy(self.path, "freeze")):  # any of our copies
+                raise OutputUsageError("結果の保存先が入力フォルダの中の既存ファイルです。フォルダの外を指定してください")
         self.ready = True
 
-    def protect(self, path):
-        if _same_path(self.path, path):
+    def protect(self, path, *, record=False):
+        if self.force:
+            self.protected.append(path)
+        if _same_path(self.path, path) or (
+                record and _record_name(self.path) == _record_name(path)
+                and _same_path(self.path.parent, path.parent)):
             self.ready = False
+            if self.in_input_folder:
+                raise OutputUsageError("結果の保存先が入力フォルダの中にあるため置き換えられません。フォルダの外を指定してください")
             raise OutputUsageError("結果の保存先には入力・記録先と別のファイルが必要です")
 
     @property
@@ -135,9 +219,10 @@ def serialize_result(value, format):
     return stream.getvalue()
 
 
-def atomic_write(path, text, force, *, cleanup_notice=None):
+def atomic_write(path, text, force, *, cleanup_notice=None, protected=()):
     """Publish a complete sibling temp file; link provides no-clobber semantics."""
     temporary = None
+    published = False
     try:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
                                          dir=path.parent, prefix=".datumseal-",
@@ -147,26 +232,37 @@ def atomic_write(path, text, force, *, cleanup_notice=None):
             stream.flush()
             os.fsync(stream.fileno())
         if force:
+            if any(_same_path(path, other) for other in protected):
+                raise _OutputCollision
             os.replace(temporary, path)
         else:
             os.link(temporary, path)
+        published = True
     finally:
         if temporary is not None:
             try:
                 temporary.unlink(missing_ok=True)
-            except OSError:
+            except OSError as error:
                 if cleanup_notice is None:
+                    error.published = published
                     raise
                 cleanup_notice(temporary.name)
+
+
+def _print_kept(path):
+    if path.is_file() or path.is_symlink():
+        print(_NOT_REPLACED, file=sys.stderr)
 
 
 def emit_output(request, value, *, json_requested=False):
     """Emit only opted-in presentation; return the actual process exit status."""
     if request.path is not None and not request.ready:
         print("エラー: " + value.get("error", "出力先を利用できません"), file=sys.stderr)
+        _print_kept(request.path)
         return value["exit_code"]
     # A conflicting --json request gets the canonical usage-error JSON.
     format = "json" if request.format == "csv" and json_requested and not request.ready else request.format
+    written = False
     try:
         rendered = serialize_result(value, format)
         if request.path is not None:
@@ -182,19 +278,43 @@ def emit_output(request, value, *, json_requested=False):
                     )
 
                 cleanup["cleanup_notice"] = notice
+            replace = request.force and request.replace_allowed
+            if request.force and not replace:
+                # The run stopped before the inputs were listed. Outside the input
+                # folders only an earlier result may go; inside, it could be an input.
+                replace = not request.in_input_folder and _is_result_copy(request.path, value["command"])
+            stopped = value["type"] == "command_error" or not request.replace_allowed
+            reason = _stop_reason(value) if value["exit_code"] and stopped else ""
             try:
-                atomic_write(request.path, rendered, request.force and request.replace_allowed, **cleanup)
+                atomic_write(request.path, rendered, replace, protected=request.protected, **cleanup)
+                written = True
+            except _OutputCollision:
+                recorded = "記録済みです。" if request.record_created or request.seen_recorded else ""
+                print("エラー: 結果の保存先には入力・記録先と別のファイルが必要です。"
+                      + recorded + "結果は保存していません", file=sys.stderr)
+                return 2
             except FileExistsError:
-                if not request.force or request.replace_allowed:
+                if not request.force or replace:
                     raise
-                print("エラー: " + value.get("error", "既存の出力先を保護しました"), file=sys.stderr)
+                print("エラー: " + (reason or "処理を停止しました"), file=sys.stderr)
+                _print_kept(request.path)
                 return value["exit_code"] or 2
+            if reason:
+                print("エラー: " + reason, file=sys.stderr)
             # Escape control characters to keep the acknowledgement one line.
             display = str(request.path).replace("\r", "\\r").replace("\n", "\\n")
+            display = "".join(f"\\x{ord(c):02x}" if unicodedata.category(c) == "Cc" else c
+                              for c in display)
             print(display)
         else:
             sys.stdout.write(rendered)
-    except (OSError, UnicodeError):
+    except (OSError, UnicodeError) as error:
+        if getattr(error, "published", False):
+            print("エラー: 結果は保存しましたが、一時ファイルを片付けられませんでした。"
+                  "出力先の親フォルダを確認してください", file=sys.stderr)
+            return 2
+        if request.path is not None and not written:
+            _print_kept(request.path)
         if request.seen_recorded is not None:
             raise
         print("エラー: 結果を保存・出力できません。出力先と書込み権限を確認してください", file=sys.stderr)

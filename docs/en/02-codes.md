@@ -46,6 +46,19 @@ A cleanup-only failure reports the commit status on standard error and preserves
 | Read/write failure while preparing input or output | invalid_input | 2 | Check paths and permissions. |
 | Write failure while saving or emitting output | May have no code | 2 | Check the reason on standard error and permissions. There may be no result file. |
 
+`verify`, `freeze`, and record-pack checks treat `--out` as follows (protection introduced in 0.2.1, with changes in 0.2.2).
+
+- In the same folder, record and `--out` names differing only in case or Unicode composition are rejected before writing (exit 2), even on case-sensitive volumes. If a conflict is detected just before replacement with `--force`, the record is kept and the result is not saved. The displayed path escapes control characters such as `\x1b`.
+- An existing file inside an input folder (the `verify` or `freeze` root, or a record-pack folder) is not replaced, even with `--force` (exit 2). The exception is a result that Datumseal wrote with `--out` and that is outside the comparison, such as a path `freeze` left out of its record; a successful run replaces it.
+- If a run stops before all inputs have been examined, an earlier Datumseal result outside the input folders is replaced with a result that shows the stop. The reason is also printed to standard error. Any other existing file is kept, and standard error says it was not replaced.
+- Whenever an old result file is kept, standard error gives the reason and says it was not replaced.
+- An old result stays in place when it is inside an input folder, when invalid arguments leave the inputs unknown, when its bytes no longer match what Datumseal wrote (for example after reformatting), or when it has the form of a `freeze` record and the command is not `freeze`.
+- If you omit the `verify` root and keep the result in the manifest’s folder, the result is inside an input folder. The first run succeeds, but later runs exit 2 even with `--force`: nothing is verified and the previous result stays, including after the data has changed.
+- `freeze` leaves the `--out` path out of its record. If `--out --force` names a result copy that an earlier freeze included, it is replaced and is also missing from the new record.
+- Keep the `--output` file as your freeze record. An `--out` copy is replaced with the stop result if it is named with `--force` in a `freeze` run that stops early.
+- If a mistyped root or record-pack path names a folder that does not exist, the input folder is unknown, so an earlier result copy inside the intended folder can be replaced with a result that shows the stop. Files you write, such as ledgers, are not replaced.
+- Keep `--out` outside the input folders, and have automation check the exit code as well as the result file.
+
 An unusable destination may prevent saving even error JSON, leaving only standard error.
 Refusing an existing file leaves the old result in place. Do not treat its `exit_code` as success for the current call.
 Check the process exit code, displayed reason, result `command` and `generated_at`, and whether a new file was created.

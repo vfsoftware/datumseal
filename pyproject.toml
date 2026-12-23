@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "datumseal"
-version = "0.2.1"
+version = "0.2.2"
 description = "Verification tools for researchers: table reading, freezing and verification of research inputs, and revision ledgers"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -42,8 +42,8 @@ datumseal = "datumseal.cli:main"
 Homepage = "https://github.com/vfsoftware/datumseal"
 Repository = "https://github.com/vfsoftware/datumseal"
 Issues = "https://github.com/vfsoftware/datumseal/issues"
-Documentation = "https://github.com/vfsoftware/datumseal/blob/v0.2.1/docs/ja/01-start.md"
-Changelog = "https://github.com/vfsoftware/datumseal/blob/v0.2.1/CHANGELOG.md"
+Documentation = "https://github.com/vfsoftware/datumseal/blob/v0.2.2/docs/ja/01-start.md"
+Changelog = "https://github.com/vfsoftware/datumseal/blob/v0.2.2/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["datumseal", "datumseal.ledger", "datumseal.tables"]

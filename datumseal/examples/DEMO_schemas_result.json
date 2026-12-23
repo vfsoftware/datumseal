@@ -1,7 +1,7 @@
 {
   "type": "schemas_result",
   "schema_version": 1,
-  "tool_version": "0.2.1",
+  "tool_version": "0.2.2",
   "generated_at": "2026-11-14T00:00:00Z",
   "command": "schemas",
   "exit_code": 0,

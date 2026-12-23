@@ -22,12 +22,12 @@ This is an example; the final version numbers depend on your environment.
 ### Environments without access to PyPI
 
 If the version is 3.11 or later, install the supplied wheel with
-`uv tool install datumseal-0.2.1-py3-none-any.whl`.
-If uv is unavailable, use `python3 -m pip install --user datumseal-0.2.1-py3-none-any.whl`.
+`uv tool install datumseal-0.2.2-py3-none-any.whl`.
+If uv is unavailable, use `python3 -m pip install --user datumseal-0.2.2-py3-none-any.whl`.
 Use the filename of your distribution. pip and uv install xlrd automatically; it is used only for .xls files.
-The following should display `0.2.1` to confirm installation.
+The following should display `0.2.2` to confirm installation.
 
-<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.2.1\n"} -->
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.2.2\n"} -->
 ```sh
 datumseal --version
 ```
@@ -35,7 +35,7 @@ datumseal --version
 On success:
 
 ```text
-0.2.1
+0.2.2
 ```
 
 ## Read one table: five minutes
@@ -226,6 +226,10 @@ Editing the log manually breaks the chain check. Similar series names remain sep
 ### Updating and migrating a shared log
 
 `seen add` (including `--import`) and `read --record-seen` write the complete updated log in a private staging directory under the log’s parent and replace the existing file in one atomic operation. The writer needs read and write access to the log and permission to create the private staging directory and replace the log in its parent directory. An update proceeds only when Datumseal can preserve and verify the original owner, group, mode, and access control list (ACL). If the writer has only append access, or if the required permissions or ACL cannot be verified, the existing log stays intact and the update stops.
+
+Only the log’s owner (or root) can update an existing log. Another user stops even with write access to the log and its parent, because the original owner cannot be preserved. Moving the log does not change this condition. To record from several people, append from the one account that owns the log, or give each person a separate log.
+
+On a file system without hard links, such as exFAT, a new seen log cannot be created and the command exits 2 (`--out` without `--force` fails for the same reason). Create the log on APFS or a similar file system and then copy it. Appending to the copied log works.
 
 To migrate a shared log, an administrator with the required permissions should pause writes and back up the existing log in a protected location. Prepare a destination directory that lets only authorized writers create temporary files and replace the log. Copy the log byte for byte and check that its owner, group, mode, and ACL grant the intended access. Verify that the bytes match and that `seen check` passes before switching readers and writers to the new location.
 

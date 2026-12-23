@@ -16,7 +16,7 @@ class ArchiveReadbackTests(unittest.TestCase):
         if not wheels:
             raise unittest.SkipTest('U46 archive readback needs an authorized offline build')
         cls.wheel = wheels[-1]
-        cls.dist_info = 'datumseal-0.2.1.dist-info/'
+        cls.dist_info = 'datumseal-0.2.2.dist-info/'
 
     def test_v2_inventory_without_installation(self):
         v2.WheelReadbackTests.test_wheel_inventory_resources_licenses_and_no_private_markers(self)
