@@ -270,7 +270,14 @@ def validate_ledger(path: str | Path, *, content: bytes | None = None) -> Valida
         # Optional immutable bytes allow callers to hash exactly what is
         # validated. All parsing, normalization and record checks below stay shared.
         from io import BytesIO
-        with (BytesIO(content) if content is not None else Path(path).open("rb")) as stream:
+        if content is None:
+            from datumseal.manifest import InputTooLarge
+            from .sources import _read_ledger
+            try:
+                content = _read_ledger(path)
+            except InputTooLarge as error:
+                return stopped("file_error", "", str(error))
+        with BytesIO(content) as stream:
             for line_number, raw_line in enumerate(stream, 1):
                 text = raw_line.decode("utf-8")
                 try:

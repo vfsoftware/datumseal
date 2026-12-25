@@ -26,8 +26,8 @@ class SelectedRecordTests(unittest.TestCase):
 
     def marker(self, where, count=2):
         return dict(level='continue', code='selected_is_one_of_many',
-                    reason=f'同じ版に記録が {count} 件あります。selected は先頭の1件です。'
-                           '全部を見るには records を vintage_id で絞ってください',
+                    reason=f'selected と同じ版の記録は {count} 件あります（statistic・series・release_date・release_seq・vintage_id・base が一致、withdrawal を除く）。'
+                           'selected はそのうちの1件です。last-revision では対象期に重なる候補の先頭で、件数は対象期外も含みます。',
                     where=where)
 
     def markers(self, value):

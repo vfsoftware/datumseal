@@ -2,14 +2,14 @@
 
 ## 結果の外枠
 
-`--json` を付けると正常結果も処理できるエラーも標準出力の1行の JSON になります。文字列は ASCII エスケープされますが、JSON を復号すると元のセルや理由を保持します。補足の診断は標準エラーに出る場合があります。
+`--json` で `--out` を付けない場合、正常結果も処理できるエラーも標準出力に1行の JSON で出ます。`--out` も指定して保存に成功すると、標準出力には保存先が出ます。JSON は保存したファイルから読んでください。文字列は ASCII エスケープされますが、JSON を復号すると元のセルや理由を保持します。補足の診断は標準エラーに出る場合があります。
 help は通常のテキストです。引数不正や処理開始前の失敗は `command_error` になることがあります。
 
 | 項目 | 意味 |
 | --- | --- |
 | type | 結果の種類。Schema を選ぶための印です。 |
 | schema_version | その種類の Schema の版。種類をまたぐ大小比較はしません。 |
-| tool_version | 実行した道具の版。現在は 0.2.2。 |
+| tool_version | 実行した道具の版。現在は 0.3.0。 |
 | generated_at | JSON 生成日時。通常 UTC の ISO 8601。凍結の created_at や観察の seen_at とは別です。 |
 | command | read、freeze、verify、ledger validate/asof/last-revision、seen add/check/list、markdown 等。 |
 | exit_code | 0・1・2・3。プロセスの終了コードと照らします。 |
@@ -18,7 +18,7 @@ help は通常のテキストです。引数不正や処理開始前の失敗は
 外枠の抜粋です。実際には種類ごとの必須項目も含まれます。
 
 ```json
-{"type":"rejected_rows","schema_version":3,"tool_version":"0.2.2","generated_at":"2026-11-11T00:00:00Z","command":"read","exit_code":0,"findings":[]}
+{"type":"rejected_rows","schema_version":3,"tool_version":"0.3.0","generated_at":"2026-11-11T00:00:00Z","command":"read","exit_code":0,"findings":[]}
 ```
 
 ## コマンドと Schema の対応

@@ -144,10 +144,9 @@ def read_document(path, name):
     Low-level validate_contract and ledger record readers deliberately emit no
     compatibility findings. Consumers of result JSON can use this entry API.
     """
-    from pathlib import Path
-    from .manifest import _unique_object, validate_manifest
+    from .manifest import _json_text, _unique_object, validate_manifest
     from .contracts import validate_contract
-    value = json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=_unique_object)
+    value = json.loads(_json_text(path), object_pairs_hook=_unique_object)
     if not isinstance(value, dict) or 'schema_version' not in value:
         raise ContractError('schema_version が必要です')
     notes = document_findings(name, value['schema_version'])
@@ -165,15 +164,14 @@ def run_document_command(args, *, handler):
     manifest data, replaces integrity checks, or changes seen's argument/chain
     gates. JSON and filesystem failures retain the existing C1 error boundary.
     """
-    from pathlib import Path
-    from .manifest import ManifestError, _unique_object
+    from .manifest import _json_text, ManifestError, _unique_object
     from .envelope import envelope, finding
     path = getattr(args, 'manifest', None)
     if args.canonical not in ('verify', 'markdown', 'seen check') or path is None:
         return handler(args)
 
     def notes():
-        raw = json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=_unique_object)
+        raw = json.loads(_json_text(path), object_pairs_hook=_unique_object)
         if isinstance(raw, dict) and 'schema_version' in raw:
             return document_findings('manifest', raw['schema_version'])
         return []

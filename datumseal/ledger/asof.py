@@ -43,8 +43,8 @@ def _selected_version_findings(bundle, selected):
     if len(lines) < 2:
         return []
     return [finding('continue', 'selected_is_one_of_many',
-                    f'同じ版に記録が {len(lines)} 件あります。selected は先頭の1件です。'
-                    '全部を見るには records を vintage_id で絞ってください',
+                    f'selected と同じ版の記録は {len(lines)} 件あります（statistic・series・release_date・release_seq・vintage_id・base が一致、withdrawal を除く）。'
+                    'selected はそのうちの1件です。last-revision では対象期に重なる候補の先頭で、件数は対象期外も含みます。',
                     ';'.join(bundle.location(line) for line in lines))]
 
 

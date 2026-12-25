@@ -1,8 +1,7 @@
 """Human-readable, deterministic rendering of an already sealed manifest."""
 import html
-from pathlib import Path
 
-from .manifest import validate_manifest, _path_key
+from .manifest import validate_manifest, _path_key, _write_record
 
 
 def _cell(value):
@@ -38,6 +37,4 @@ def manifest_markdown(manifest):
 
 
 def write_markdown(manifest, path):
-    text = manifest_markdown(manifest)
-    with Path(path).open("x", encoding="utf-8", newline="\n") as stream:
-        stream.write(text)
+    _write_record(path, manifest_markdown(manifest))

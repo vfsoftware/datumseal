@@ -8,6 +8,24 @@ from datumseal.envelope import envelope, finding
 from .ledger import ValidationResult, validate_ledger
 
 
+MAX_LEDGER_BYTES = 32 * 1024 * 1024
+MAX_TOTAL_LEDGER_BYTES = 128 * 1024 * 1024
+_TOTAL_LIMIT_ERROR = '入力の合計サイズの上限（128 MiB）を超えました'
+
+
+def _read_ledger(path, limit=None):
+    from datumseal.manifest import InputTooLarge
+    if limit is None:
+        limit = MAX_LEDGER_BYTES
+    with Path(path).open('rb') as stream:
+        content = stream.read(limit + 1)
+    if len(content) > limit:
+        if limit < MAX_LEDGER_BYTES:
+            raise InputTooLarge(_TOTAL_LIMIT_ERROR)
+        raise InputTooLarge(f'台帳のサイズ上限（{MAX_LEDGER_BYTES} バイト）を超えました')
+    return content
+
+
 @dataclass(frozen=True)
 class Sources:
     validated: ValidationResult
@@ -88,6 +106,7 @@ def read_sources(inputs, command, *, prefer=None):
         return value
     from .pack import PackStopped, inspect_pack
     sources, groups, notes = [], {}, []
+    remaining = MAX_TOTAL_LEDGER_BYTES
     preferred = names.index(str(prefer)) if prefer is not None else None
     for index, name in enumerate(names):
         path = Path(name)
@@ -98,6 +117,10 @@ def read_sources(inputs, command, *, prefer=None):
             except PackStopped as error:
                 return _stopped(command, 1, [error.finding],
                                 error_text=error.finding['where'] + ': ' + error.finding['reason'],
+                                source_index=source_index)
+            remaining -= pack.payload_size
+            if remaining < 0:
+                return _stopped(command, 2, [finding('stop', 'file_error', _TOTAL_LIMIT_ERROR, 'line:1')],
                                 source_index=source_index)
             validated = pack.validated
             source = _source(path, 'pack', pack.manifest_sha256, pack.pack_version)
@@ -111,8 +134,13 @@ def read_sources(inputs, command, *, prefer=None):
                 return dict(envelope('command_error', command, 2,
                                      [finding('stop', 'invalid_input', reason, where)]),
                             error=where + ': ' + reason)
+            from datumseal.manifest import InputTooLarge
             try:
-                content = path.read_bytes()
+                content = _read_ledger(path, min(remaining, MAX_LEDGER_BYTES))
+                remaining -= len(content)
+            except InputTooLarge as error:
+                return _stopped(command, 2, [finding('stop', 'file_error', str(error), 'line:1')],
+                                source_index=source_index)
             except OSError:
                 # Do not retry after the first read failed: a later read could
                 # silently validate a different snapshot. Keep ledger's existing
@@ -148,10 +176,11 @@ def read_sources(inputs, command, *, prefer=None):
                 return _stopped(command, 1, [finding('stop', 'source_conflict',
                                 '入力間で同じ鍵の記録が異なります：' + key_text, where)],
                                 source_index=first_index)
-            owner, original_line, row = choices[0]
+            _, _, row = choices[0]
             notes.append(finding('continue', 'source_preferred',
                                  '指定した入力の記録を採用しました：' + key_text,
-                                 f'source:{owner};key:' + key_text))
+                                 f'source:{preferred};key:' + key_text))
+            owner, original_line, row = next(entry for entry in entries if entry[2] == row)
         else:
             owner, original_line, row = first_index, first_line, first
         if len(entries) > 1:

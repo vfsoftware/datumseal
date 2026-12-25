@@ -7,13 +7,13 @@ import sys
 
 from . import ManifestError, compare, freeze, load_manifest, write_manifest
 from .markdown import manifest_markdown, write_markdown
-from .manifest import ManifestStopped
+from .manifest import ManifestStopped, _check_record_size, _write_record
 from .seen import _warn_seen
 from .seen_cli import (validate_contract, register_seen, add_read_seen_arguments, record_read)
 from .envelope import envelope, finding
 from .registry import register_schemas
 from .output import (OutputRequest, OutputUsageError, active_output, register_output_arguments,
-                     recover_output_request, emit_output, result_paths)
+                     recover_output_request, emit_output, result_paths, _stop_reason)
 from datumseal.ledger import asof
 
 
@@ -93,7 +93,7 @@ def _json_option(parser):
 
 def register_read(commands):
     from datumseal.tables.cli import add_read_arguments
-    read = commands.add_parser("read", help="CSV・xlsx の行を理由つきで検査")
+    read = commands.add_parser("read", help="CSV・xlsx・xls（xlrd が必要）の行を理由つきで検査")
     add_read_arguments(read)
     add_read_seen_arguments(read)
     _json_option(read)
@@ -191,6 +191,8 @@ def _freeze(args):
     for output in outputs:
         if output.exists() or output.is_symlink():
             raise FileExistsError()
+        if not output.parent.is_dir():
+            raise ManifestError("凍結記録の出力先の親フォルダがありません")
     if args.markdown_output and os.path.abspath(args.output) == os.path.abspath(args.markdown_output):
         raise ManifestError("JSON と Markdown には別々の新規出力先が必要です")
     internal = [rel for output in outputs + result_paths(args) if (rel := _inside(output, args.root))]
@@ -199,10 +201,18 @@ def _freeze(args):
                       asof=args.asof, ledger=args.ledger, vintage_series=args.vintage_series, base=args.base,
                       default_ignores=not args.no_default_ignores, **guard)
     args._output_request.replace_allowed = True
+    if args.markdown_output:
+        markdown = manifest_markdown(manifest)
+        _check_record_size(markdown)
     write_manifest(manifest, args.output)
     args._output_request.record_created = True
     if args.markdown_output:
-        write_markdown(manifest, args.markdown_output)
+        try:
+            _write_record(args.markdown_output, markdown)
+        except OSError:
+            print("JSON の凍結記録は保存済みです。Markdown の保存に失敗しました。", file=sys.stderr)
+            args._output_request.freeze_reported = True
+            raise
     return manifest, f"凍結しました: {len(manifest['files'])} 件\n記録 SHA-256: {manifest['manifest_sha256']}"
 
 
@@ -264,17 +274,23 @@ def _command_hint(argv):
     return "datumseal"
 
 
-def _report_seen_output_failure(recorded, original_error=None):
+def _report_output_failure(recorded, original_error=None, *, saved=False, frozen=False, code=2):
     message = "結果の表示・保存を完了できませんでした。"
-    if recorded:
+    if saved:
+        message = "結果は保存済みです。表示だけ失敗しました。"
+    if original_error:
+        _warn_seen(original_error)
+    if frozen:
+        _warn_seen("JSON の凍結記録は保存済みです。")
+    if recorded is None:
+        _warn_seen(message)
+    elif recorded:
         _warn_seen("記録済みです。" + message + "同じ操作を再実行せず、seen list で確認してください")
     else:
-        if original_error:
-            _warn_seen(original_error)
         _warn_seen("今回の既見記録は未確定です。" + message)
     # A failed buffered stdout write can throw again at interpreter shutdown,
     # changing the exit status after we acknowledged the committed update.
-    if sys.stdout is sys.__stdout__:
+    if sys.stdout is not None and sys.stdout is sys.__stdout__:
         try:
             sys.stdout.flush()
         except OSError:
@@ -285,10 +301,19 @@ def _report_seen_output_failure(recorded, original_error=None):
                 pass
         except ValueError:
             pass
-    return 2
+    return 3 if code == 3 else 2
 
 
 def main(argv=None):
+    if sys.stderr is None:
+        from contextlib import redirect_stderr
+        from io import StringIO
+        with redirect_stderr(StringIO()):
+            return _main(argv)
+    return _main(argv)
+
+
+def _main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv == ["--version"]:
         from .version import TOOL_VERSION
@@ -320,7 +345,7 @@ def main(argv=None):
             serialized = json.dumps(value, ensure_ascii=True, allow_nan=False)
     except Exception as error:
         if output is not None and output.seen_recorded:
-            return _report_seen_output_failure(True)
+            return _report_output_failure(True)
         if isinstance(error, (UsageError, OutputUsageError)):
             value = _error(command, 2, str(error), "usage_error")
         elif isinstance(error, ManifestStopped):
@@ -344,12 +369,16 @@ def main(argv=None):
                 print(serialized if serialized is not None else json.dumps(value, ensure_ascii=True, allow_nan=False))
             elif value["type"] == "command_error":
                 print("エラー: " + value["error"], file=sys.stderr)
+                output.reason_reported = True
             elif human:
                 print(human)
-        if output.seen_recorded is not None:
+        if sys.stdout is not None:
             sys.stdout.flush()
-    except Exception:
-        if output.seen_recorded is None:
+    except Exception as error:
+        if output.seen_recorded is None and not isinstance(error, (OSError, ValueError)):
             raise
-        return _report_seen_output_failure(output.seen_recorded, value.get("error"))
+        return _report_output_failure(
+            output.seen_recorded, None if output.reason_reported else _stop_reason(value), saved=output.result_saved,
+            frozen=command == "freeze" and output.record_created and not output.freeze_reported,
+            code=value["exit_code"])
     return exit_code

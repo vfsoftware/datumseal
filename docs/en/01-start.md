@@ -2,6 +2,17 @@
 
 Datumseal provides local freezing and verification, table reading, revision ledgers, and records of values seen. It does not fetch statistics automatically.
 
+Datumseal creates new JSON and Markdown freeze records with owner-only read and write permissions (0600, which the umask may restrict further) and leaves existing file permissions unchanged.
+
+## Limits and folder permissions
+
+- Each JSON or Markdown freeze record is limited to 16 MiB. A single ledger can be up to 32 MiB. In each pack, `pack.json` and `records.jsonl` together can total up to 32 MiB. `PROVENANCE.md` is checked for integrity only. Ledgers and record packs read together are limited to 128 MiB in total.
+- Each table file is limited to 64 MiB. For .xlsx files, the uncompressed entries must also total at most 64 MiB. Keep each seen log within 64 MiB after each update.
+- Datumseal reads Boolean values in .xlsx and .xls files as the strings `TRUE` and `FALSE`. It counts characters once per shared string reference in .xlsx files and once per text cell in .xls files. In both formats, each copy of a merged header in another cell counts toward the total. If the total exceeds 67,108,864 characters, Datumseal exits with code 2.
+- A CSV logical row can contain up to 1,048,576 characters, including quoted line breaks. Each field is also subject to the Python `csv` limit (131,072 characters by default). For Excel (.xlsx), the ZIP central directory is limited to 512 KiB and 512 entries, and each XML part to 16 MiB.
+- Excel (.xlsx) files must use standard single-disk ZIP archives. ZIP64 is unsupported. Only open legacy .xls files from trusted sources.
+- Saving results and seen logs also requires read access to the parent directory. These operations and reading packs require Python support for `dir_fd`.
+
 ## Installation
 
 Python 3.11 or later is required. First check its version.
@@ -19,15 +30,22 @@ Python 3.11.0
 
 This is an example; the final version numbers depend on your environment.
 
+### Installing from PyPI
+
+Once this version is published on PyPI, run `uv tool install datumseal`. If uv is unavailable, use a virtual environment: run `python3 -m venv .venv`, then `.venv/bin/pip install datumseal`, and activate it with `. .venv/bin/activate` before use. Installing directly into the system Python with pip may be refused with `externally-managed-environment`.
+
 ### Environments without access to PyPI
 
-If the version is 3.11 or later, install the supplied wheel with
-`uv tool install datumseal-0.2.2-py3-none-any.whl`.
-If uv is unavailable, use `python3 -m pip install --user datumseal-0.2.2-py3-none-any.whl`.
-Use the filename of your distribution. pip and uv install xlrd automatically; it is used only for .xls files.
-The following should display `0.2.2` to confirm installation.
+Make both the Datumseal wheel and the required `xlrd==2.0.2` available locally or from another package source. Place both wheels in the same folder and change to that folder. To install without consulting a package index, run
+`uv tool install datumseal-0.3.0-py3-none-any.whl --no-index --find-links .`.
+If uv is unavailable, run `python3 -m venv .venv`, then `.venv/bin/pip install datumseal-0.3.0-py3-none-any.whl --no-index --find-links .`, and activate it with `. .venv/bin/activate`.
+Use the filename of your distribution. Only .xls reading uses xlrd.
 
-<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.2.2\n"} -->
+### Checking the installation
+
+The following should display `0.3.0` to confirm installation.
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.3.0\n"} -->
 ```sh
 datumseal --version
 ```
@@ -35,7 +53,7 @@ datumseal --version
 On success:
 
 ```text
-0.2.2
+0.3.0
 ```
 
 ## Read one table: five minutes
@@ -75,10 +93,12 @@ Values below notes and merges outside the header block delivery even in report m
 
 ## Save results to a file
 
-`--out` saves the command result and prints the destination on one line of standard output. JSON is the default.
+`--out` saves the command result and prints the destination on one line of standard output. JSON is the default. In the `--json --out DEMO_read.json` example below, read the JSON from `DEMO_read.json`.
 Existing files are refused. Add `--force` only when you intend to replace that result file.
 `--force` requires `--out`; it does not authorize overwriting inputs or artifacts such as the freeze `--output`.
 Create the parent directory first and choose a file separate from inputs and record destinations.
+
+See [prior result checks and exit codes on early stops](02-codes.md). Use a private folder for results and seen logs. Safe replacement and cleanup are not guaranteed where others can write concurrently.
 
 `--format csv` emits only `findings` as UTF-8 CSV (`level,code,reason,where`).
 It excludes table values, the full result, and `exit_code`. With no findings, it contains only the header.
@@ -227,7 +247,7 @@ Editing the log manually breaks the chain check. Similar series names remain sep
 
 `seen add` (including `--import`) and `read --record-seen` write the complete updated log in a private staging directory under the log’s parent and replace the existing file in one atomic operation. The writer needs read and write access to the log and permission to create the private staging directory and replace the log in its parent directory. An update proceeds only when Datumseal can preserve and verify the original owner, group, mode, and access control list (ACL). If the writer has only append access, or if the required permissions or ACL cannot be verified, the existing log stays intact and the update stops.
 
-Only the log’s owner (or root) can update an existing log. Another user stops even with write access to the log and its parent, because the original owner cannot be preserved. Moving the log does not change this condition. To record from several people, append from the one account that owns the log, or give each person a separate log.
+Only the log’s owner (or root) can update an existing log. If another user tries to update the log, Datumseal stops because it cannot preserve the original owner, even if that user can write to both the log and its parent directory. Moving the log does not change this condition. To record from several people, append from the one account that owns the log, or give each person a separate log.
 
 On a file system without hard links, such as exFAT, a new seen log cannot be created and the command exits 2 (`--out` without `--force` fails for the same reason). Create the log on APFS or a similar file system and then copy it. Appending to the copied log works.
 

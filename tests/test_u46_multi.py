@@ -127,8 +127,8 @@ class MultiSourcesTests(unittest.TestCase):
             self.assertEqual(value['record_sources'], [0, 1])
             expected = [] if action == 'validate' else [dict(
                 level='continue', code='selected_is_one_of_many',
-                reason='同じ版に記録が 2 件あります。selected は先頭の1件です。'
-                       '全部を見るには records を vintage_id で絞ってください',
+                reason='selected と同じ版の記録は 2 件あります（statistic・series・release_date・release_seq・vintage_id・base が一致、withdrawal を除く）。'
+                       'selected はそのうちの1件です。last-revision では対象期に重なる候補の先頭で、件数は対象期外も含みます。',
                 where='source:0;line:1;source:1;line:1')]
             self.assertEqual(value['findings'], expected)
 
@@ -255,15 +255,21 @@ class MultiSourcesTests(unittest.TestCase):
         self.assertEqual([s['records'] for s in value['sources']], [1, 0])
 
     def test_failed_initial_read_stops_without_retrying_a_changed_input(self):
-        original = Path.read_bytes
-        def fail_first_read(path):
+        original = Path.open
+        attempts = 0
+
+        def fail_first_read(path, *args, **kwargs):
+            nonlocal attempts
             if path == self.ledger:
-                raise OSError('DEMO_initial_read_failed')
-            return original(path)
+                attempts += 1
+                if attempts == 1:
+                    raise OSError('DEMO_initial_read_failed')
+            return original(path, *args, **kwargs)
         # The real file remains readable: retrying validation would read another
         # snapshot instead of respecting the failure at the input boundary.
-        with patch.object(Path, 'read_bytes', fail_first_read):
+        with patch.object(Path, 'open', fail_first_read):
             value = self.cli('validate', [self.ledger], expected=2)
+        self.assertEqual(attempts, 1)
         self.assertEqual(value['findings'][0]['code'], 'file_error')
         self.assertEqual(value['sources'], [])
 

@@ -48,6 +48,22 @@ class Base(unittest.TestCase):
 
 
 class OutputIdentityTests(Base):
+    def test_unsupported_directory_operations(self):
+        log = self.base / "DEMO_seen.jsonl"
+        for args, path, message in (
+            (("read", self.data, "--out", self.out), self.out, "結果を保存・出力できません"),
+            (("seen", "add", log, "--series", "DEMO_A", "--period", "2023"),
+             log, "既見記録を読み書きできません"),
+        ):
+            for missing in ("O_DIRECTORY", "supports_dir_fd"):
+                with self.subTest(command=args[0], missing=missing), patch.object(os, missing, set()):
+                    if missing == "O_DIRECTORY":
+                        del os.O_DIRECTORY
+                    code, _, err = run(*args)
+                    self.assertEqual(code, 2)
+                    self.assertIn(message, err)
+                    self.assertFalse(path.exists())
+
     def test_new_records_require_distinct_result_names(self):
         freeze = ("freeze", self.study, "--output")
         for args, name, alias, options in (
@@ -311,15 +327,34 @@ class KeptFileTests(Base):
         self.assertEqual(code, 2)
         self.assertIn("置き換えていません", err)
 
+    def test_parent_close_after_publication(self):
+        real = os.close
+
+        def close(fd):
+            parent = os.path.samestat(os.fstat(fd), self.out.parent.stat())
+            real(fd)
+            if parent and self.out.exists():
+                raise OSError("DEMO close")
+
+        for flags in ((), ("--force",)):
+            if flags:
+                self.out.write_text("old")
+            with self.subTest(flags=flags), patch.object(os, "close", close):
+                code, _, err = run("verify", self.manifest, self.study, "--out", self.out, *flags)
+                self.assertEqual(code, 2)
+                self.assertEqual(json.loads(self.out.read_text())["exit_code"], 0)
+                self.assertNotIn("置き換えていません", err)
+                self.assertIn("保存しました", err)
+
     def test_cleanup_failure_after_saving_is_reported_as_saved(self):
-        real = Path.unlink
+        real = os.unlink
 
         def unlink(path, *args, **kwargs):
-            if path.name.startswith(".datumseal-"):
+            if Path(path).name.startswith(".datumseal-"):
                 raise OSError("DEMO")
             return real(path, *args, **kwargs)
 
-        with patch.object(Path, "unlink", unlink):
+        with patch.object(os, "unlink", unlink):
             code, _, err = run("verify", self.manifest, self.study, "--out", self.out)
         self.assertEqual(code, 2)
         self.assertEqual(json.loads(self.out.read_text(encoding="utf-8"))["exit_code"], 0)
@@ -336,6 +371,120 @@ class KeptFileTests(Base):
         self.assertTrue(link.is_symlink())
         self.assertEqual(self.out.read_bytes(), before)
         self.assertIn("置き換えていません", err)
+
+
+class ResultSafetyTests(Base):
+    def stopped(self):
+        return run("verify", self.base / "DEMO_missing", self.study,
+                   "--out", self.out, "--force")
+
+    def test_real_results_are_replaced_on_early_freeze_stop(self):
+        from datumseal.output import _RESULT_TYPES
+        from tests.test_a2_last_revision import revision
+
+        ledger = self.base / "DEMO_ledger.jsonl"
+        ledger.write_text(json.dumps(revision()) + "\n")
+        query = (ledger, "--statistic", "DEMO_STATISTIC", "--series", "DEMO_SERIES",
+                 "--date", "2026-07-02")
+        log = self.base / "DEMO_seen.jsonl"
+        cases = {
+            "verify_result": ("verify", self.manifest, self.study),
+            "rejected_rows": ("read", self.data, "--encoding", "utf-8"),
+            "asof_result": ("ledger", "asof", *query),
+            "ledger_result": ("ledger", "validate", ledger),
+            "last_revision_result": ("ledger", "last-revision", *query, "--period", "1995"),
+            "command_error": ("verify", self.broken(), self.study),
+            "markdown_result": ("markdown", self.manifest),
+            "schemas_result": ("schemas",),
+            "seen_log": ("seen", "add", log, "--series", "DEMO_A", "--period", "2023"),
+            "manifest": ("freeze", self.study, "--output"),
+        }
+        self.assertEqual(set(cases), set(_RESULT_TYPES))
+        for kind, args in cases.items():
+            for fmt in ("json", "csv"):
+                with self.subTest(kind=kind, fmt=fmt):
+                    out = self.base / f"DEMO_prior_{kind}.{fmt}"
+                    extra = [self.base / f"DEMO_frozen_{fmt}.json"] if kind == "manifest" else []
+                    code, _, err = run(*args, *extra, "--format", fmt, "--out", out)
+                    self.assertEqual(code, 2 if kind == "command_error" else 0, err)
+                    before = out.read_bytes()
+                    if fmt == "json":
+                        self.assertEqual(json.loads(before)["type"], kind)
+                    else:
+                        self.assertTrue(before.startswith(b"level,code,reason,where\r\n"))
+                    # Existing manifest stops freeze before its input inventory is known.
+                    code, stdout, err = run("freeze", self.study, "--output", self.manifest,
+                                            "--force", "--out", out)
+                    self.assertEqual((code, stdout.strip()), (2, str(out)), err)
+                    self.assertNotEqual(out.read_bytes(), before)
+                    self.assert_stopped_result(out, "freeze")
+
+    def test_kept_result_preserves_unrelated_stop_codes(self):
+        from datumseal.manifest import ManifestStopped
+
+        self.passed()
+        inside = self.study / "DEMO_prior.json"
+        inside.write_bytes(self.out.read_bytes())
+        self.out.write_text("unrecognized")
+        for path, error, expected in ((inside, ManifestStopped("DEMO"), 1),
+                                      (inside, RuntimeError(), 3),
+                                      (self.out, RuntimeError(), 3),
+                                      (self.out, ManifestStopped("DEMO"), 2)):
+            with self.subTest(path=path, expected=expected):
+                before = path.read_bytes()
+                with patch("datumseal.cli.compare", side_effect=error):
+                    code, _, err = run("verify", self.manifest, self.study,
+                                       "--force", "--out", path)
+                self.assertEqual(code, expected, err)
+                self.assertEqual(path.read_bytes(), before)
+
+    def test_incomplete_or_unknown_result_is_kept(self):
+        self.passed()
+        valid = json.loads(self.out.read_bytes())
+        for candidate in ({"type": "verify_result", "exit_code": 0, "note": "demo"},
+                          dict(valid, schema_version=999), dict(valid, findings="wrong"),
+                          {k: v for k, v in valid.items() if k != "command"}):
+            with self.subTest(keys=list(candidate)):
+                original = json.dumps(candidate) + "\n"
+                self.out.write_text(original)
+                self.assertEqual(self.stopped()[0], 2)
+                self.assertEqual(self.out.read_text(), original)
+
+    def test_over_limit_result_is_kept(self):
+        self.passed()
+        original = self.out.read_bytes()
+        with patch("datumseal.output.MAX_BYTES", len(original) - 1, create=True):
+            self.assertEqual(self.stopped()[0], 2)
+            self.assertEqual(self.out.read_bytes(), original)
+        with patch("datumseal.output.MAX_BYTES", len(original)):
+            self.assertEqual(self.stopped()[0], 2)
+            self.assertNotEqual(self.out.read_bytes(), original)
+
+    def test_publication_stays_in_original_parent(self):
+        replace = os.replace
+        for kind in ("seen", "output"):
+            parent = self.base / kind
+            parent.mkdir()
+            moved = self.base / (kind + "_moved")
+            target = parent / "DEMO_target"
+            if kind == "seen":
+                args = ("seen", "add", target, "--series", "DEMO_A", "--period")
+                self.assertEqual(run(*args, "2023")[0], 0)
+                args = (*args, "2024")
+            else:
+                target.write_text("old")
+                args = ("verify", self.manifest, self.study, "--out", target, "--force")
+
+            def swap(src, dst, **kwargs):
+                parent.rename(moved)
+                parent.mkdir()
+                target.write_text("keep")
+                return replace(src, dst, **kwargs)
+
+            with self.subTest(kind=kind), patch("os.replace", swap):
+                self.assertEqual(run(*args)[0], 0)
+                self.assertEqual(target.read_text(), "keep")
+                self.assertEqual(list(moved.glob(".datumseal-*")), [])
 
 
 if __name__ == "__main__":

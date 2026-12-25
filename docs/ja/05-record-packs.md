@@ -41,7 +41,7 @@ ALFRED は米国の一部の系列の公表時点別データを扱います。�
 | within_classification | 同じ区分内の変更 | Changes within a classification |
 | price | 価格の変更 | Price changes |
 
-新しい3つの語 `seasonal_adjustment`・`rebasing`・`presentation`（日本語の別名も含む）は、版を省略した短い行（v5）でだけ使います。明示した旧版には書けません。
+`seasonal_adjustment`・`rebasing`・`presentation` とその日本語の別名は、`schema_version` を省略するか整数の `5` を指定した行で使えます。旧版では使えません。
 `rebasing` は価格の指数・連鎖の実質値の参照年（基準年）が変わる場合に限ります。名目も変わる再基準は `source_data` を使います。
 必須項目の欠け・選択肢の外の値は `invalid_record` で止まり、終了コードは1です。
 
@@ -145,7 +145,7 @@ datumseal ledger last-revision DEMO_pack --statistic DEMO_STATISTIC --series DEM
 | record_sources | records と同じ長さ。record_sources[j] は records[j] の出所の sources 添字です。 |
 | selected_source | 選択された記録の sources 添字。asof・last-revision の項目で、未選択なら null。 |
 
-`selected` は版を表す1件です。同じ版の記録をすべて見るには、`records` を `vintage_id` で絞ってください。`selected.change_types` は版の改定の中身のすべてではありません。同じ公表日・順番・vintage_id・base の選ばれた記録が複数あるときは、続の印 `selected_is_one_of_many` で件数と場所を示します（終了コードは変わりません）。
+選ばれた版の先頭の1件を `asof` は `selected` に返します。`last-revision` では、その版で対象期に重なると確認できた候補の先頭を返します。台帳の `records` から `release_kind` が `withdrawal` の行を除き、`statistic`・`series`・`release_date`・`release_seq`・`vintage_id`・`base` が `selected` と一致する全行を確認します（`base` の省略は空文字）。複数行あれば、`selected_is_one_of_many` は対象期外も含む全行の件数と場所を示します（終了コードは変わりません）。`selected.change_types` は代表行だけの情報です。
 
 入力が複数のとき、止の `where` は `source:<i>;`（渡した順の0始まり）で始まります。衝突は関わる入力を並べ、例えば `source:0;source:1;key:[…]` になります。
 asof と last-revision の `ambiguous_release`・`selected_is_one_of_many`、last-revision の `unknown_revision_end` は `source:<i>;line:<その入力の元の行>` を使い、必要なら項目名が続きます。複数の行はこの組を `;` で区切って並べます。

@@ -8,9 +8,14 @@ import json
 import os
 from pathlib import Path
 import sys
-import tempfile
+import secrets
+import stat
 import unicodedata
 
+from ._directory import OUTPUT_OPS, require_directory_ops
+
+
+MAX_BYTES = 64 * 1024 * 1024  # Same input limit as seen logs and tables.
 
 # Types that commands emit. An allowlist: files a user writes (revision_record,
 # record_pack) must never be taken for an earlier result.
@@ -65,12 +70,23 @@ def _input_folders(args):
     return []
 
 
-def _is_result_copy(path, command):
-    """True only for bytes exactly as serialize_result() writes them."""
+def _is_result_copy(name, command, parent=None):
+    """Check only a bounded, regular file in the publication directory."""
     try:
-        if path.is_symlink() or not path.is_file():
+        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
             return False
-        text = path.read_bytes().decode("utf-8")
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        with os.fdopen(fd, "rb") as stream:
+            if not os.path.samestat(info, os.fstat(fd)):
+                return False
+            raw = stream.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            return False
+        text = raw.decode("utf-8")
+        current = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if not os.path.samestat(info, current) or info.st_ctime_ns != current.st_ctime_ns:
+            return False
         if text.startswith("level,code,reason,where\r\n"):
             rows = list(csv.DictReader(io.StringIO(text, newline="")))
             return (all(row["level"] in ("stop", "continue") for row in rows)
@@ -82,8 +98,14 @@ def _is_result_copy(path, command):
             return False
         if kind == "seen_log" and value.get("kind") != "result":
             return False
+        if kind == "manifest":
+            from .manifest import validate_manifest
+            validate_manifest(value)
+        else:
+            from .seen_contracts import validate_contract
+            validate_contract(value, kind)
         return "exit_code" in value and serialize_result(value, "json") == text
-    except (OSError, ValueError, KeyError, TypeError, RecursionError, csv.Error):
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError, csv.Error):
         return False
 
 
@@ -121,6 +143,9 @@ class OutputRequest:
     seen_recorded: bool | None = None
     in_input_folder: bool = False
     record_created: bool = False
+    freeze_reported: bool = False
+    reason_reported: bool = False
+    result_saved: bool = False
     protected: list[Path] = field(default_factory=list)
 
     @classmethod
@@ -219,39 +244,72 @@ def serialize_result(value, format):
     return stream.getvalue()
 
 
-def atomic_write(path, text, force, *, cleanup_notice=None, protected=()):
-    """Publish a complete sibling temp file; link provides no-clobber semantics."""
-    temporary = None
+def atomic_write(path, text, force, *, cleanup_notice=None, protected=(), prior_command=None):
+    """Pin the parent through publication and cleanup."""
+    require_directory_ops(OUTPUT_OPS)
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
     published = False
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
-                                         dir=path.parent, prefix=".datumseal-",
-                                         delete=False) as stream:
-            temporary = Path(stream.name)
-            stream.write(text)
-            stream.flush()
-            os.fsync(stream.fileno())
-        if force:
-            if any(_same_path(path, other) for other in protected):
-                raise _OutputCollision
-            os.replace(temporary, path)
-        else:
-            os.link(temporary, path)
-        published = True
-    finally:
-        if temporary is not None:
+        name = ".datumseal-" + secrets.token_hex(16)
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=parent)
+        replace = force
+        try:
             try:
-                temporary.unlink(missing_ok=True)
-            except OSError as error:
-                if cleanup_notice is None:
-                    error.published = published
-                    raise
-                cleanup_notice(temporary.name)
+                with os.fdopen(fd, "w", encoding="utf-8", newline="", closefd=False) as stream:
+                    stream.write(text)
+                    stream.flush()
+                    os.fsync(fd)
+                if prior_command is not None:
+                    replace = _is_result_copy(path.name, prior_command, parent)
+                if replace and any(_same_path(path, other) for other in protected):
+                    raise _OutputCollision
+                staged = os.fstat(fd)
+                if (staged.st_nlink != 1 or not os.path.samestat(
+                        staged, os.stat(name, dir_fd=parent, follow_symlinks=False))):
+                    raise OSError("temporary result changed")
+                if replace:
+                    os.replace(name, path.name, src_dir_fd=parent, dst_dir_fd=parent)
+                else:
+                    os.link(name, path.name, src_dir_fd=parent, dst_dir_fd=parent,
+                            follow_symlinks=False)
+                published = True
+            finally:
+                if not (published and replace):
+                    try:
+                        named = os.stat(name, dir_fd=parent, follow_symlinks=False)
+                        if os.path.samestat(named, os.fstat(fd)):
+                            os.unlink(name, dir_fd=parent)
+                    except FileNotFoundError:
+                        pass
+                    except OSError as error:
+                        if cleanup_notice is None:
+                            raise
+                        cleanup_notice(name)
+        finally:
+            os.close(fd)
+    except OSError as error:
+        error.published = published
+        raise
+    finally:
+        try:
+            os.close(parent)
+        except OSError as error:
+            error.published = published
+            raise
 
 
 def _print_kept(path):
     if path.is_file() or path.is_symlink():
         print(_NOT_REPLACED, file=sys.stderr)
+
+
+def _save_failure_code(request, value):
+    reason = _stop_reason(value)
+    if reason and not request.reason_reported:
+        print("エラー: " + reason, file=sys.stderr)
+    if value["command"] == "freeze" and request.record_created and not request.freeze_reported:
+        print("JSON の凍結記録は保存済みです。", file=sys.stderr)
+    return 3 if value["exit_code"] == 3 else 2
 
 
 def emit_output(request, value, *, json_requested=False):
@@ -282,41 +340,53 @@ def emit_output(request, value, *, json_requested=False):
             if request.force and not replace:
                 # The run stopped before the inputs were listed. Outside the input
                 # folders only an earlier result may go; inside, it could be an input.
-                replace = not request.in_input_folder and _is_result_copy(request.path, value["command"])
+                if not request.in_input_folder:
+                    cleanup["prior_command"] = value["command"]
             stopped = value["type"] == "command_error" or not request.replace_allowed
             reason = _stop_reason(value) if value["exit_code"] and stopped else ""
             try:
                 atomic_write(request.path, rendered, replace, protected=request.protected, **cleanup)
                 written = True
+                request.result_saved = True
             except _OutputCollision:
                 recorded = "記録済みです。" if request.record_created or request.seen_recorded else ""
                 print("エラー: 結果の保存先には入力・記録先と別のファイルが必要です。"
                       + recorded + "結果は保存していません", file=sys.stderr)
-                return 2
+                return _save_failure_code(request, value)
             except FileExistsError:
                 if not request.force or replace:
                     raise
+                if value["exit_code"] == 3:
+                    _print_kept(request.path)
+                    return _save_failure_code(request, value)
                 print("エラー: " + (reason or "処理を停止しました"), file=sys.stderr)
                 _print_kept(request.path)
-                return value["exit_code"] or 2
+                # Input-folder protection skips prior-result detection. Never
+                # mask an internal failure with a destination error either.
+                if request.in_input_folder:
+                    return value["exit_code"] or 2
+                return 2
             if reason:
                 print("エラー: " + reason, file=sys.stderr)
+                request.reason_reported = True
             # Escape control characters to keep the acknowledgement one line.
             display = str(request.path).replace("\r", "\\r").replace("\n", "\\n")
             display = "".join(f"\\x{ord(c):02x}" if unicodedata.category(c) == "Cc" else c
                               for c in display)
             print(display)
-        else:
+        elif sys.stdout is not None:
             sys.stdout.write(rendered)
     except (OSError, UnicodeError) as error:
+        if written or request.path is None:
+            raise
         if getattr(error, "published", False):
-            print("エラー: 結果は保存しましたが、一時ファイルを片付けられませんでした。"
+            print("エラー: 結果は保存しましたが、保存後の後処理に失敗しました。"
                   "出力先の親フォルダを確認してください", file=sys.stderr)
-            return 2
+            return _save_failure_code(request, value)
         if request.path is not None and not written:
             _print_kept(request.path)
         if request.seen_recorded is not None:
             raise
         print("エラー: 結果を保存・出力できません。出力先と書込み権限を確認してください", file=sys.stderr)
-        return 2
+        return _save_failure_code(request, value)
     return value["exit_code"]

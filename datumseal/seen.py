@@ -6,12 +6,14 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import stat
 import sys
-import tempfile
+import secrets
 import unicodedata
 
+from ._directory import SEEN_OPS, require_directory_ops
 from ._seen_access import prepare_replacement, protect_staging_directory, restore_access
 from .contracts import ContractError
 from .envelope import finding
@@ -41,7 +43,11 @@ def _time(value, *, allow_offset=False):
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None or (not allow_offset and parsed.utcoffset().total_seconds() != 0):
             raise ValueError()
-        return parsed.astimezone(timezone.utc)
+        # datetime truncates after six digits. Compare the remaining decimal
+        # digits lexically, ignoring insignificant trailing zeroes.
+        fraction = re.search(r"T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}([0-9]+)", value)
+        tail = fraction.group(1).rstrip("0") if fraction else ""
+        return parsed.astimezone(timezone.utc), tail
     except (ValueError, TypeError, AttributeError):
         raise SeenError("時刻は UTC の日時が必要です") from None
 
@@ -196,7 +202,7 @@ def _remove_staged_file(stage_fd, attempts=1):
     return False
 
 
-def _cleanup_stage(directory, stage_fd, stage_info, staged_file, published):
+def _cleanup_stage(parent, directory, stage_fd, stage_info, staged_file, published):
     file_remains = staged_file and (published or not _remove_staged_file(stage_fd))
     if stage_fd is not None:
         try:
@@ -208,9 +214,9 @@ def _cleanup_stage(directory, stage_fd, stage_info, staged_file, published):
     directory_unverified = stage_info is None
     if stage_info is not None:
         try:
-            named_directory = directory.lstat()
+            named_directory = os.stat(directory, dir_fd=parent, follow_symlinks=False)
             if (named_directory.st_dev, named_directory.st_ino) == (stage_info.st_dev, stage_info.st_ino):
-                directory.rmdir()
+                os.rmdir(directory, dir_fd=parent)
             else:
                 directory_unverified = True
         except FileNotFoundError:
@@ -219,7 +225,7 @@ def _cleanup_stage(directory, stage_fd, stage_info, staged_file, published):
             directory_unverified = True
 
     if file_remains or directory_unverified:
-        location = directory.name + (f"/{_STAGED_RECORD}" if file_remains else "")
+        location = directory + (f"/{_STAGED_RECORD}" if file_remains else "")
         instructions = (
             "管理担当は更新を止め、名前・所有者・種類を内容を開かずに確認してください。"
             "記録済みの一時リンクはログとデバイス・inodeが一致することを確認してください。"
@@ -230,15 +236,31 @@ def _cleanup_stage(directory, stage_fd, stage_info, staged_file, published):
 
 
 def _publish_seen(path, fd, info, raw, payload):
+    require_directory_ops(SEEN_OPS)
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    published = False
+    try:
+        _publish_in_parent(parent, path.name, fd, info, raw, payload)
+        published = True
+    finally:
+        try:
+            os.close(parent)
+        except OSError:
+            _warn_seen_cleanup(published, "親フォルダを閉じる際にエラーが発生しました")
+
+
+def _publish_in_parent(parent, name, fd, info, raw, payload):
     directory = None
     stage_fd = None
     stage_info = None
     staged_file = False
     published = False
     try:
-        device = path.parent.stat().st_dev
-        directory = Path(tempfile.mkdtemp(dir=path.parent, prefix=".datumseal-"))
-        stage_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        device = os.fstat(parent).st_dev
+        candidate = ".datumseal-" + secrets.token_hex(16)
+        os.mkdir(candidate, 0o700, dir_fd=parent)
+        directory = candidate
+        stage_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
         stage_info = os.fstat(stage_fd)
         try:
             protect_staging_directory(stage_fd, device)
@@ -275,20 +297,20 @@ def _publish_seen(path, fd, info, raw, payload):
             if staged.st_nlink != 1:
                 raise SeenStopped("検査中に既見記録の一時ファイルのリンク数が変化しました")
             if fd is None:
-                os.link(_STAGED_RECORD, path, src_dir_fd=stage_fd, follow_symlinks=False)
+                os.link(_STAGED_RECORD, name, src_dir_fd=stage_fd, dst_dir_fd=parent, follow_symlinks=False)
                 published = True
                 staged_file = not _remove_staged_file(stage_fd, attempts=2)
             else:
                 current = os.fstat(fd)
                 try:
-                    named = path.lstat()
+                    named = os.stat(name, dir_fd=parent, follow_symlinks=False)
                 except FileNotFoundError:
                     raise SeenStopped("検査中に既見記録が変化しました") from None
                 if ((current.st_size, current.st_mtime_ns, current.st_ctime_ns, current.st_nlink)
                         != (info.st_size, info.st_mtime_ns, info.st_ctime_ns, 1)
                         or (named.st_dev, named.st_ino) != (current.st_dev, current.st_ino)):
                     raise SeenStopped("検査中に既見記録が変化しました")
-                os.replace(_STAGED_RECORD, path, src_dir_fd=stage_fd)
+                os.replace(_STAGED_RECORD, name, src_dir_fd=stage_fd, dst_dir_fd=parent)
                 published = True
                 staged_file = False
     except OSError as error:
@@ -298,7 +320,7 @@ def _publish_seen(path, fd, info, raw, payload):
             raise
         _warn_seen_cleanup(True, "一時ファイルを閉じる際にエラーが発生しました")
     finally:
-        _cleanup_stage(directory, stage_fd, stage_info, staged_file, published)
+        _cleanup_stage(parent, directory, stage_fd, stage_info, staged_file, published)
 
 
 def append_seen(path, entries, *, generated_at=None, command="seen add", include_history=False):

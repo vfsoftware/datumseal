@@ -2,6 +2,17 @@
 
 Datumseal は、凍結と照合、表の読み取り、改定の台帳、見た値の記録をローカルで行います。統計を自動取得する道具ではありません。
 
+新しく保存する凍結記録（JSON・Markdown）は所有者だけが読み書きできる権限（0600、umask でさらに制限される場合あり）で作成し、既存ファイルの権限は変えません。
+
+## 上限と保存先の条件
+
+- 凍結記録は JSON・Markdown 各 16 MiB、単独台帳は 32 MiB までです。記録集ごとに `pack.json` と `records.jsonl` の合計は 32 MiB までです。`PROVENANCE.md` は照合のみです。複数の台帳・記録集をまとめて読むときは合計 128 MiB までです。
+- 表は1ファイル 64 MiB までです。.xlsx は展開後の合計も 64 MiB までです。既見ログは追記後も 64 MiB 以内に収めてください。
+- .xlsx と .xls の真偽値は文字列 `TRUE`・`FALSE` として扱います。.xlsx の共有文字列は参照ごとに、.xls の文字列はセルごとに文字数を数えます。どちらも結合見出しをほかのセルに写した分を加え、合計 67,108,864 文字を超えると終了コード2で停止します。
+- CSV は引用符内の改行を含む論理行あたり 1,048,576 文字までです。1欄には Python の `csv` の上限（既定で 131,072 文字）も適用されます。Excel（.xlsx）の ZIP 目録は 512 KiB・512 部品まで、XML は 1 部品あたり 16 MiB までです。
+- Excel（.xlsx）は通常の単一ディスクの ZIP が対象で、ZIP64 は扱いません。古い形式の .xls は信頼できるファイルだけに使ってください。
+- 結果や既見ログの保存には親フォルダの読み取り権限も必要です。Python の `dir_fd` が使えない環境では、これらの保存と記録集の読み取りは動作しません。
+
 ## 入れ方
 
 Python 3.11 以上が必要です。まず版を確認します。
@@ -19,15 +30,22 @@ Python 3.11.0
 
 これは表示例です。末尾の番号は環境により異なります。
 
+### PyPI から入れる場合
+
+この版が PyPI に公開された後は、`uv tool install datumseal` で入れます。uv が無ければ仮想環境を作って入れます。`python3 -m venv .venv` のあと `.venv/bin/pip install datumseal` を実行し、`. .venv/bin/activate` で有効にしてから使います。OS の Python に直接 pip で入れると、`externally-managed-environment` で断られることがあります。
+
 ### PyPI から入れられない環境
 
-表示された版が3.11以上なら、配布された wheel ファイルを指定して
-`uv tool install datumseal-0.2.2-py3-none-any.whl` を実行します。
-uv が無ければ `python3 -m pip install --user datumseal-0.2.2-py3-none-any.whl` を使います。
-ファイル名は手元の配布物に合わせてください。xlrd は pip・uv が自動で入れます（.xls を読むときだけ使います）。
-次で `0.2.2` と表示されれば、導入を確認できます。
+本体の wheel と必須の `xlrd==2.0.2` を手元か別の取得先から導入できるようにしてください。手元の本体と xlrd の wheel を同じフォルダに置き、そのフォルダに移動してから、索引を使わずに
+`uv tool install datumseal-0.3.0-py3-none-any.whl --no-index --find-links .` を実行します。
+uv が無ければ `python3 -m venv .venv` のあと `.venv/bin/pip install datumseal-0.3.0-py3-none-any.whl --no-index --find-links .` を実行し、`. .venv/bin/activate` で有効にします。
+ファイル名は手元の配布物に合わせてください。xlrd を使うのは .xls の読み取り時だけです。
 
-<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.2.2\n"} -->
+### 導入の確認
+
+次で `0.3.0` と表示されれば、導入を確認できます。
+
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.3.0\n"} -->
 ```sh
 datumseal --version
 ```
@@ -35,7 +53,7 @@ datumseal --version
 成功のとき:
 
 ```text
-0.2.2
+0.3.0
 ```
 
 ## 表を1つ読む：5分
@@ -75,10 +93,12 @@ CSV の `--header-row` はファイルの行番号、`--header-rows` は1また�
 
 ## 結果をファイルに保存する
 
-`--out` は命令の結果を保存し、標準出力には保存先を1行で表示します。既定は JSON です。
+`--out` は命令の結果を保存し、標準出力には保存先を1行で表示します。既定は JSON です。下の `--json --out DEMO_read.json` の例では、JSON は `DEMO_read.json` から読みます。
 既存ファイルへの上書きは拒否します。意図して置き換える場合だけ `--force` を付けてください。
 `--force` は `--out` が必要で、入力や凍結記録の `--output` などを上書きする許可にはなりません。
 親フォルダは先に用意し、入力・記録先とは別のファイルを指定します。
+
+途中停止時の[以前の結果の判定条件と終了コード](02-codes.md)を確認してください。結果と既見ログの保存には専用のフォルダを使ってください。他者が同時に書き込める場所では安全な置き換えや片付けを保証できません。
 
 `--format csv` は `findings` だけを UTF-8 CSV（`level,code,reason,where`）で出します。
 表の値や全結果、`exit_code` は含みません。理由がなければ見出しだけです。

@@ -2,13 +2,16 @@
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 from pathlib import Path
 import stat
 
 import datumseal
+from datumseal._directory import PACK_OPS, require_directory_ops
 from datumseal.contracts import ContractError, validate_contract
 from datumseal.envelope import finding, record_result_version
 from datumseal.output import active_output
+from datumseal.manifest import InputTooLarge, _json_bytes
 from .ledger import ValidationResult, _object_without_duplicates, _reject_constant, validate_ledger
 
 
@@ -47,6 +50,7 @@ class PackInput:
     validated: ValidationResult
     manifest_sha256: str
     pack_version: str
+    payload_size: int
 
 
 def inspect_pack(root: Path) -> PackInput:
@@ -62,12 +66,27 @@ def inspect_pack(root: Path) -> PackInput:
     try:
         if root.is_symlink() or manifest_path.is_symlink():
             _stop("pack_manifest", "記録集と manifest はリンクにできません", "manifest.json")
-        if not stat.S_ISREG(manifest_path.lstat().st_mode):
+        expected_file = manifest_path.lstat()
+        if not stat.S_ISREG(expected_file.st_mode):
             _stop("pack_manifest", "manifest は通常ファイルである必要があります", "manifest.json")
         # Parse and validate the exact bytes retained for provenance, without
         # reopening manifest.json after A1's integrity/path checks.
         from datumseal.manifest import _unique_object, validate_manifest
-        manifest_bytes = manifest_path.read_bytes()
+        require_directory_ops(PACK_OPS)
+        directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fd = os.open("manifest.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                         dir_fd=directory)
+            try:
+                with os.fdopen(fd, "rb", closefd=False) as stream:
+                    actual = os.fstat(fd)
+                    if not stat.S_ISREG(actual.st_mode) or not os.path.samestat(expected_file, actual):
+                        _stop("pack_manifest", "manifest が読み取り前に変わりました", "manifest.json")
+                    manifest_bytes = _json_bytes(stream)
+            finally:
+                os.close(fd)
+        finally:
+            os.close(directory)
         try:
             manifest = json.loads(manifest_bytes.decode("utf-8"), object_pairs_hook=_unique_object)
         except (ValueError, RecursionError):
@@ -75,6 +94,8 @@ def inspect_pack(root: Path) -> PackInput:
         validate_manifest(manifest)
         # A1 honors exclusions and ignores. Inventory checks below also cover
         # ignored entries and require the three payloads to have frozen hashes.
+    except InputTooLarge as error:
+        _stop("pack_manifest", str(error), "manifest.json")
     except (datumseal.ManifestError, OSError, UnicodeError):
         _stop("pack_manifest", "manifest が無いか壊れていて読み取れません", "manifest.json")
     payload_bytes = {}
@@ -82,6 +103,8 @@ def inspect_pack(root: Path) -> PackInput:
         report = datumseal.compare(manifest, root, exclude=["manifest.json"],
                                          capture_paths=("pack.json", "records.jsonl"),
                                          captured_bytes=payload_bytes, **guard)
+    except InputTooLarge as error:
+        _stop("pack_manifest", str(error), "manifest.json:files")
     except (datumseal.ManifestError, OSError, UnicodeError):
         # A1 rejects links without a path. Diagnose the inventory only after
         # its comparison was attempted, to retain the required gate order.
@@ -130,7 +153,7 @@ def inspect_pack(root: Path) -> PackInput:
     if output is not None:
         output.replace_allowed = replace_allowed
     return PackInput(records_path, validated, hashlib.sha256(manifest_bytes).hexdigest(),
-                     metadata["pack_version"])
+                     metadata["pack_version"], len(payload_bytes["pack.json"]) + len(payload_bytes["records.jsonl"]))
 
 
 def validate_pack(root: Path) -> Path:

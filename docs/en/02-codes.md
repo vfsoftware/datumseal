@@ -32,8 +32,8 @@ With multiple inputs, a stop finding's `where` starts with `source:<i>;`, where 
 
 `--out` saves result JSON by default; `--format csv` emits a copy containing only findings.
 CSV has no `exit_code`. `--json` and `--format csv` cannot be combined.
-Changing the output format preserves the command exit code; a failure to save or emit output exits 2.
-If the command exits with status 2 and standard error reports that the update was recorded, the log update is committed and displaying or saving the result failed. Use `seen list` to check the log. Regardless of what it shows, do not repeat the same update.
+Changing the output format preserves the command exit code; a failure to save or emit output exits 2. An absent stdout preserves the original status. An internal failure retains status 3 even if display fails.
+If the command exits with status 2 and standard error includes `記録済みです` (“already recorded”), the log update is committed and displaying or saving the result failed. Use `seen list` to check the log. Regardless of what it shows, do not repeat the same update.
 A cleanup-only failure reports the commit status on standard error and preserves the operation’s exit code.
 
 | Situation | code | Exit code | Remedy |
@@ -44,18 +44,18 @@ A cleanup-only failure reports the commit status on standard error and preserves
 | Missing parent, directory destination, or destination shared with an input or record | usage_error | 2 | Create the parent and choose a separate file. --force cannot replace inputs. |
 | Invalid arguments such as an unsupported format | usage_error | 2 | Check the choices in --help. |
 | Read/write failure while preparing input or output | invalid_input | 2 | Check paths and permissions. |
-| Write failure while saving or emitting output | May have no code | 2 | Check the reason on standard error and permissions. There may be no result file. |
+| Write failure while saving or emitting output | May have no code | 2 (3 for internal failure) | Check the reason on standard error and permissions. There may be no result file. |
 
 `verify`, `freeze`, and record-pack checks treat `--out` as follows (protection introduced in 0.2.1, with changes in 0.2.2).
 
 - In the same folder, record and `--out` names differing only in case or Unicode composition are rejected before writing (exit 2), even on case-sensitive volumes. If a conflict is detected just before replacement with `--force`, the record is kept and the result is not saved. The displayed path escapes control characters such as `\x1b`.
 - An existing file inside an input folder (the `verify` or `freeze` root, or a record-pack folder) is not replaced, even with `--force` (exit 2). The exception is a result that Datumseal wrote with `--out` and that is outside the comparison, such as a path `freeze` left out of its record; a successful run replaces it.
-- If a run stops before all inputs have been examined, an earlier Datumseal result outside the input folders is replaced with a result that shows the stop. The reason is also printed to standard error. Any other existing file is kept, and standard error says it was not replaced.
-- Whenever an old result file is kept, standard error gives the reason and says it was not replaced.
-- An old result stays in place when it is inside an input folder, when invalid arguments leave the inputs unknown, when its bytes no longer match what Datumseal wrote (for example after reformatting), or when it has the form of a `freeze` record and the command is not `freeze`.
+- If processing stops before input checks finish, `--out --force` replaces only recognized prior results outside input folders with the stop result. Once normal replacement is allowed, the following checks do not apply.
+- Only regular files up to 64 MiB qualify. JSON must match a supported result contract and include `exit_code`. CSV must have the expected header and finding levels. Both must match the bytes Datumseal would write.
+- If an early stop leaves the file in place, standard error gives the reason and says it was not replaced. Outside input folders, an unrecognized file changes exit 1 to 2. Inside input folders, a result copy that passed the initial check is not checked again on an early stop, and exit 1 stays 1. Exit 2 and internal failure 3 stay unchanged in either location. Only `freeze` recognizes a freeze record. Invalid arguments that leave inputs unknown also leave the old result in place.
 - If you omit the `verify` root and keep the result in the manifest’s folder, the result is inside an input folder. The first run succeeds, but later runs exit 2 even with `--force`: nothing is verified and the previous result stays, including after the data has changed.
 - `freeze` leaves the `--out` path out of its record. If `--out --force` names a result copy that an earlier freeze included, it is replaced and is also missing from the new record.
-- Keep the `--output` file as your freeze record. An `--out` copy is replaced with the stop result if it is named with `--force` in a `freeze` run that stops early.
+- Keep the `--output` file as your freeze record. An `--out` copy meeting the conditions above can be replaced on an early stop with `freeze --force`.
 - If a mistyped root or record-pack path names a folder that does not exist, the input folder is unknown, so an earlier result copy inside the intended folder can be replaced with a result that shows the stop. Files you write, such as ledgers, are not replaced.
 - Keep `--out` outside the input folders, and have automation check the exit code as well as the result file.
 
@@ -268,7 +268,7 @@ For `input_stopped` or `invalid_input` in seen or freeze/verify, see the common 
 | code | Treatment | Meaning | Remedy or check |
 | --- | --- | --- | --- |
 | `ambiguous_release` | Stop | Different vintages tie at the greatest release date and sequence. | Verify within-date order, vintage, and base from the original source; do not guess. |
-| `selected_is_one_of_many` | Continue; exit code unchanged (normally 0) | The selected vintage has multiple records; selected is the first representative record. The same code appears in a frozen manifest's findings, meaning that it retains only vintage marks (vintage_id, release date, sequence), not individual record contents. | In ledger results, filter records by vintage_id to inspect all records. selected.change_types does not describe all revisions in that vintage. |
+| `selected_is_one_of_many` | Continue; exit code unchanged (normally 0) | The vintage has multiple records. For `last-revision`, `selected` is the first record in that vintage known to overlap the requested period. The count includes records outside that period. The same code appears in a frozen manifest's findings, meaning that it retains only vintage marks (vintage_id, release date, sequence), not individual record contents. | Exclude rows with `release_kind` set to `withdrawal` from `records`. Check all rows matching `selected` on `statistic`, `series`, `release_date`, `release_seq`, `vintage_id` and `base` (treat a missing `base` as an empty string). selected.change_types does not describe all revisions in that vintage. |
 | `base_regression` | Continue | The base is older than one from an earlier release. | Check the original source for a legitimate older-base release or recording error. |
 | `base_unorderable` | Continue | A comparable year cannot be extracted from the base name. | Do not infer order; use --base for an exact filter if needed. |
 | `duplicate_record` | Stop | Statistic, series, vintage, change types, and start are duplicated. | Compare related_line and resolve duplicates using the source. |
@@ -277,7 +277,7 @@ For `input_stopped` or `invalid_input` in seen or freeze/verify, see the common 
 | `duplicate_identical` | Continue; this marker alone does not change the exit code (normally 0) | Identical records across inputs were merged into one, owned by the first input. | Check the record and its first input. |
 | `empty_ledger` | Stop | The ledger has no records. | Provide at least one verifiable record. |
 | `encoding_error` | Stop | The ledger is not UTF-8. | Keep the original. In a text editor, select UTF-8 and save the ledger under a new name. |
-| `file_error` | Stop | The ledger cannot be read. | Check existence, selected path, and read permissions. |
+| `file_error` | Stop | Cannot read the ledger (exit 2). | Check existence, path, read permissions and [size limits](01-start.md). Each standalone ledger must be at most 32 MiB. For multiple inputs, keep all standalone ledgers plus `pack.json` and `records.jsonl` from each pack within 128 MiB in total. |
 | `invalid_json` | Stop | Malformed JSON, blank lines, duplicate keys, or non-finite values in a ledger. | Correct the indicated line to one ordinary JSON object. |
 | `invalid_query` | Stop | Invalid statistic, series, date, base, or period query. | Use an actual YYYY-MM-DD date and a year or yearQ1–Q4 period. |
 | `invalid_record` | Stop, exit code 1 | The record violates its schema, dates, or revision-range rules. | Inspect line, field, and schema; correct required fields, types, and ranges using the source. |

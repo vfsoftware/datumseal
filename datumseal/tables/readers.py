@@ -7,19 +7,24 @@ import csv
 import codecs
 from dataclasses import replace
 from heapq import heappop, heappush
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path, PurePosixPath
 import posixpath
 import re
 import math
 import struct
 import unicodedata
+import zlib
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
 from .core import AuditError, AuditReport, InputRow, audit_rows
 
 MAX_BYTES = 64 * 1024 * 1024
+MAX_CSV_ROW_CHARS = 1024 * 1024
+MAX_DIRECTORY_BYTES = 512 * 1024
+MAX_XML_BYTES = 16 * 1024 * 1024
+MAX_SHARED_CHARS = 64 * 1024 * 1024
 MAX_ROWS = 100_000
 MAX_COLUMNS = 16_384
 MAX_CELLS = 1_000_000
@@ -74,9 +79,22 @@ def _csv_rows(path: Path, encoding: str, delimiter: str) -> tuple[list[InputRow]
     if len(data) > MAX_BYTES:
         raise InputError("入力のサイズ上限（64 MiB）を超えました。")
     text, detected = _decode_csv(data, encoding)
-    reader = csv.reader(StringIO(text, newline=""), delimiter=delimiter, strict=True)
+    # csv.reader may request several physical lines for one quoted record.
+    remaining = MAX_CSV_ROW_CHARS
+
+    def lines():
+        nonlocal remaining
+        stream = StringIO(text, newline="")
+        while line := stream.readline(remaining + 3):
+            if len(line.removesuffix("\n").removesuffix("\r")) > remaining:
+                raise InputError(f"CSVの1行が上限（{MAX_CSV_ROW_CHARS}文字）を超えました。")
+            remaining -= len(line)
+            yield line
+
+    reader = csv.reader(lines(), delimiter=delimiter, strict=True)
     rows, previous_line, total_cells = [], 0, 0
     for cells in reader:
+        remaining = MAX_CSV_ROW_CHARS
         total_cells += len(cells)
         if len(rows) >= MAX_ROWS or len(cells) > MAX_COLUMNS or total_cells > MAX_CELLS:
             raise InputError("CSVの行数・列数・セル数の上限を超えました。")
@@ -86,7 +104,10 @@ def _csv_rows(path: Path, encoding: str, delimiter: str) -> tuple[list[InputRow]
 
 
 def _xml(archive: ZipFile, name: str):
-    data = archive.read(name)
+    with archive.open(name) as stream:
+        data = stream.read(MAX_XML_BYTES + 1)
+    if len(data) > MAX_XML_BYTES:
+        raise InputError(f"Excel XMLのサイズ上限（{MAX_XML_BYTES}バイト）を超えました。")
     # Decode XML as UTF-8/ASCII only. Other encodings are explicitly unsupported;
     # this also prevents UTF-16 from bypassing the DTD/entity check.
     text = data.decode("utf-8-sig")
@@ -165,7 +186,15 @@ def _cell_value(cell, shared: list[str]) -> tuple[str, str | None]:
         return shared[int(value)], None
     if kind == "e":
         return value, "excel_error"
-    if kind not in {"n", "b", "d", "str"}:
+    if kind == "b":
+        if value == "":
+            return "", None
+        if value in {"1", "true"}:
+            return "TRUE", None
+        if value in {"0", "false"}:
+            return "FALSE", None
+        raise InputError("Excelの真偽値が不正です。")
+    if kind not in {"n", "d", "str"}:
         raise InputError("未対応のExcelセル型です。")
     return value, None
 
@@ -200,15 +229,62 @@ def _sheet_part(archive: ZipFile, sheet: str | None) -> tuple[str, bool]:
     return part, state != "visible"
 
 
+def _check_directory(data: bytes):
+    # EOCD is 22 bytes followed by at most 65535 bytes of comment.
+    end = data.rfind(b"PK\x05\x06", max(0, len(data) - 22 - 65535))
+    if end < 0 or end + 22 > len(data):
+        raise InputError("Excel ZIPの終端レコードを読めません。")
+    disk, start, local, count, size, offset, comment = struct.unpack_from("<4H2IH", data, end + 4)
+    if (65535 in (disk, start, local, count) or 0xffffffff in (size, offset)
+            or (end >= 20 and data[end - 20:end - 16] == b"PK\x06\x07")):
+        raise InputError("ZIP64 の Excel 目録には対応していません。")
+    if size > MAX_DIRECTORY_BYTES or max(local, count) > 512:
+        raise InputError("Excel ZIPの目録サイズまたは部品数が上限を超えました。")
+    if disk or start or local != count or offset + size != end or end + 22 + comment != len(data):
+        raise InputError("Excel ZIPの目録の位置または部品数が不正です。")
+    # ZipFile iterates by byte size, so a forged low count cannot be trusted.
+    cursor = offset
+    for _ in range(count):
+        if cursor + 46 > end or data[cursor:cursor + 4] != b"PK\x01\x02":
+            raise InputError("Excel ZIPの目録の部品情報が不正です。")
+        cursor += 46 + sum(struct.unpack_from("<3H", data, cursor + 28))
+    if cursor != end:
+        raise InputError("Excel ZIPの目録サイズと部品数が一致しません。")
+
+
+def _count_expanded_text(total, value):
+    total += len(value)
+    if total > MAX_SHARED_CHARS:
+        raise InputError(f"Excelの文字列の展開後の合計が上限（{MAX_SHARED_CHARS}文字）を超えました。")
+    return total
+
+
 def _xlsx_rows(path: Path, sheet: str | None, header_row: int, header_rows: int) -> tuple[list[InputRow], bool]:
-    with ZipFile(path) as archive:
+    with path.open("rb") as stream:
+        data = stream.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise InputError("入力のサイズ上限（64 MiB）を超えました。")
+    _check_directory(data)
+    with ZipFile(BytesIO(data)) as archive:
         members = archive.infolist()
+        # Each central directory entry has a 46-byte fixed header.
         if (len(members) > 512 or sum(m.file_size for m in members) > MAX_BYTES
+                or sum(46 + len(m.filename.encode("utf-8")) + len(m.extra) + len(m.comment)
+                       for m in members) > MAX_DIRECTORY_BYTES
                 or len({m.filename for m in members}) != len(members)):
-            raise InputError("Excel ZIPのサイズ・部品数が上限超過、または部品名が重複しています。")
+            raise InputError("Excel ZIPのサイズ・目録サイズ・部品数が上限超過、または部品名が重複しています。")
         shared = []
         if "xl/sharedStrings.xml" in archive.namelist():
-            shared = [_text(si) for si in _xml(archive, "xl/sharedStrings.xml").findall("m:si", NS)]
+            table = _xml(archive, "xl/sharedStrings.xml")
+            if table.tag != f"{{{MAIN}}}sst":
+                raise InputError("Excelの共有文字列のルートが不正です。")
+            _check_container_text(table)
+            for position, item in enumerate(table):
+                if item.tag == f"{{{MAIN}}}extLst" and position == len(table) - 1:
+                    break
+                if item.tag != f"{{{MAIN}}}si":
+                    raise InputError("Excelの共有文字列の項目位置を確認できません。")
+                shared.append(_text(item))
         part, sheet_hidden = _sheet_part(archive, sheet)
         root = _xml(archive, part)
         if root.tag != f"{{{MAIN}}}worksheet":
@@ -218,6 +294,7 @@ def _xlsx_rows(path: Path, sheet: str | None, header_row: int, header_rows: int)
             raise InputError("Excelのセルデータがないか、重複しています。")
         data = data_parts[0]
         sparse, visibility, previous, total_cells = {}, {}, 0, 0
+        shared_chars = 0
         for row in data:
             if row.tag != f"{{{MAIN}}}row":
                 raise InputError("未対応のExcel行構造です。")
@@ -235,6 +312,8 @@ def _xlsx_rows(path: Path, sheet: str | None, header_row: int, header_rows: int)
                 if cell_row != index or column in cells:
                     raise InputError("Excelセルの座標が行番号と不一致、または重複しています。")
                 value, issue = _cell_value(cell, shared)
+                if cell.get("t") == "s" and issue is None:
+                    shared_chars = _count_expanded_text(shared_chars, value)
                 cells[column] = value
                 if issue:
                     issues.add(issue)
@@ -252,10 +331,10 @@ def _xlsx_rows(path: Path, sheet: str | None, header_row: int, header_rows: int)
             start_row, start_col = _address(ends[0])
             last_row, last_col = _address(ends[1])
             merge_ranges.append((start_row, start_col, last_row, last_col))
-        return _excel_rows(sparse, visibility, previous, merge_ranges, sheet_hidden, header_row, header_rows)
+        return _excel_rows(sparse, visibility, previous, merge_ranges, sheet_hidden, header_row, header_rows, shared_chars)
 
 
-def _excel_rows(sparse, visibility, previous, merge_ranges, sheet_hidden, header_row, header_rows):
+def _excel_rows(sparse, visibility, previous, merge_ranges, sheet_hidden, header_row, header_rows, shared_chars):
     """Shared raw-row ledger and conservative header projection for both formats."""
     header_end = header_row + header_rows - 1
     header_width = max((max(sparse.get(r, ({}, set()))[0], default=0)
@@ -296,6 +375,9 @@ def _excel_rows(sparse, visibility, previous, merge_ranges, sheet_hidden, header
                                  if (r, c) != (start_row, start_col)):
                     raise InputError("結合見出しに別の値や数式があります。列を決められません。")
                 for c in range(start_col, last_col + 1):
+                    # The source cell was already handled by the format reader.
+                    if (r, c) != (start_row, start_col):
+                        shared_chars = _count_expanded_text(shared_chars, anchor)
                     projected[r, c] = anchor
             header_width = max(header_width, last_col)
         else:
@@ -421,6 +503,7 @@ def _xls_rows(path, sheet, header_row, header_rows):
         previous = max(previous, selected.nrows)
         sparse, visibility = {}, {}
         total_cells = 0
+        shared_chars = 0
         for r in range(previous):
             cells, issues = {}, set()
             width = selected.row_len(r) if r < selected.nrows else 0
@@ -433,6 +516,7 @@ def _xls_rows(path, sheet, header_row, header_rows):
                     value = ''
                 elif cell.ctype == xlrd.XL_CELL_TEXT:
                     value = cell.value
+                    shared_chars = _count_expanded_text(shared_chars, value)
                 elif cell.ctype == xlrd.XL_CELL_NUMBER:
                     if not math.isfinite(cell.value):
                         raise InputError(".xls に有限数でない数値セルがあります。")
@@ -454,7 +538,7 @@ def _xls_rows(path, sheet, header_row, header_rows):
             info = selected.rowinfo_map.get(r)
             visibility[r + 1] = bool(info and info.hidden)
         merges = [(r1 + 1, c1 + 1, r2, c2) for r1, r2, c1, c2 in selected.merged_cells]
-        return _excel_rows(sparse, visibility, previous, merges, sheet_hidden, header_row, header_rows)
+        return _excel_rows(sparse, visibility, previous, merges, sheet_hidden, header_row, header_rows, shared_chars)
     except InputError:
         raise
     except Exception as error:
@@ -502,7 +586,9 @@ def read_table(
             detected = None
     except InputError:
         raise
-    except (OSError, UnicodeError, LookupError, csv.Error, BadZipFile, ET.ParseError, KeyError, RuntimeError, NotImplementedError) as error:
+    except (OSError, UnicodeError, LookupError, zlib.error, csv.Error, BadZipFile, ET.ParseError, KeyError, RuntimeError, NotImplementedError) as error:
+        if isinstance(error, csv.Error) and str(error).startswith("field larger than field limit"):
+            raise InputError(f"CSVの1フィールドが上限（{csv.field_size_limit()}文字）を超えました。") from error
         # Do not copy low-level error text, paths, or fragments of input data.
         raise InputError("入力を完全に読み取れません。形式・文字コード・ファイルを確認してください。") from error
     try:

@@ -179,15 +179,15 @@ def assert_subset(test, actual, excerpt):
 class DocumentationTests(unittest.TestCase):
     def test_readme_is_a_short_ledger_guide_without_development_details(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertLessEqual(len(text.splitlines()), 55)
+        self.assertLessEqual(len(text.splitlines()), 120)
         ledger = text.split("## 改定の台帳 / Revision ledger", 1)[1]
         self.assertLessEqual(len(ledger.splitlines()), 12)
         for language in ("ja", "en"):
             for chapter in ("01-start.md", "05-record-packs.md"):
                 self.assertIn(f"docs/{language}/{chapter}", ledger)
         self.assertIn("docs/dev/ledger-development.md", text)
-        self.assertIsNone(re.search(r"datumseal/|datumseal/ledger/|datumseal/tables/|examples/|\.schema\.json|```",
-                                    text.replace("https://github.com/vfsoftware/datumseal/blob/v0.2.2/", "")))
+        self.assertIsNone(re.search(r"datumseal/|datumseal/ledger/|datumseal/tables/|examples/|\.schema\.json",
+                                    text.replace("https://github.com/vfsoftware/datumseal/blob/v0.3.0/", "")))
         self.assertIsNone(re.search(r"Schema の版の規則|schema_version|record_schema|group_for_change_type|envelope\(|load_schema\(", text))
         self.assertIsNone(re.search(r"物理行|終端|契約版|既見側|決定不能|入手済み|読書き|停止判定|比較不能", text))
         self.assertIsNone(re.search(r"^\|.*(?:preliminary|reclassification|seasonal_adjustment|rebasing|within_classification).*\|$", text, re.M))
@@ -305,7 +305,8 @@ class DocumentationTests(unittest.TestCase):
             self.assertEqual(examples[0][1], "python3 --version")
             self.assertEqual(examples[1], ({"exit_code": 0, "stdout": version + "\n"}, "datumseal --version"))
             self.assertIn("uv tool install " + wheel, visible)
-            self.assertIn("python3 -m pip install --user " + wheel, visible)
+            self.assertIn(".venv/bin/pip install " + wheel, visible)
+            self.assertNotIn("pip install --user", visible)
             self.assertIn("xlrd", visible)
             self.assertNotIn("PYTHONPATH", visible)
             self.assertNotIn("pipx", visible)
@@ -316,7 +317,14 @@ class DocumentationTests(unittest.TestCase):
             self.assertEqual(len(re.findall(r"5分|five.minutes", visible, re.I)), 1)
         readme = (ROOT / "README.md").read_text()
         self.assertIn("`uv tool install datumseal`", readme)
-        self.assertIn("`python3 -m pip install --user datumseal`", readme)
+        self.assertIn("`.venv/bin/pip install datumseal`", readme)
+        for language in ("ja", "en"):
+            text = (ROOT / "docs" / language / "01-start.md").read_text()
+            shared = [script for _, script in shell_examples(text)
+                      if script.startswith(("datumseal freeze DEMO_study --output DEMO_manifest.json", "datumseal verify DEMO_manifest.json"))]
+            self.assertEqual(len(shared), 2)
+            for script in shared:
+                self.assertIn(script + "\n", readme)
         self.assertIn("docs/ja/01-start.md", "\n".join(readme.splitlines()[:3]))
         self.assertIn("docs/en/01-start.md", "\n".join(readme.splitlines()[:3]))
         self.assertIn("最初の公開版", (ROOT / "CHANGELOG.md").read_text())

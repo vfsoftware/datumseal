@@ -171,7 +171,8 @@ def freeze_vintages(root, files, *, asof=None, ledger=None, series=(), base=None
                              release_date=selected['release_date'], release_seq=selected['release_seq'],
                              base=selected.get('base', ''))
             else:
-                issue = next(f for f in value['findings'] if f['code'] in ('no_match', 'ambiguous_release'))
+                issue = next(f for f in value['findings']
+                             if f['level'] == 'stop' and f['code'] in ('no_match', 'ambiguous_release'))
                 reason = ('版の記録なし（曖昧）' if issue['code'] == 'ambiguous_release' else '版の記録なし')
                 reason += '：' + issue['reason']
                 entry = dict(statistic=statistic, series=name, status='unrecorded', code=issue['code'],
@@ -181,11 +182,13 @@ def freeze_vintages(root, files, *, asof=None, ledger=None, series=(), base=None
                                      f'vintages.entries:{len(entries)}'))
             # Preserve A2 warnings with query context; explain multiplicity in
             # terms of the vintage marks retained by this manifest.
+            # asof appends its own multiplicity warning last, only for 2+ rows.
+            count = len(_selected_version_lines(value['records'], selected)) if selected else 0
+            multiplicity = value['findings'][-1] if count > 1 else None
             for note in value['findings']:
                 if note['level'] == 'continue':
                     forwarded = dict(note, where=f'vintages.entries:{len(entries)};{note["where"]}')
-                    if note['code'] == 'selected_is_one_of_many':
-                        count = len(_selected_version_lines(value['records'], selected))
+                    if note is multiplicity and note['code'] == 'selected_is_one_of_many':
                         forwarded['reason'] = (
                             f'この版（vintage_id: {selected["vintage_id"]}）には台帳に {count} 件の記録があります。'
                             'manifest が残すのは版の印（vintage_id・公表日・順番）で、'

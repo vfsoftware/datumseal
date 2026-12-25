@@ -41,7 +41,7 @@ The compiler must check completeness and quotation accuracy. The tool does not a
 | within_classification | 同じ区分内の変更 | Changes within a classification |
 | price | 価格の変更 | Price changes |
 
-Use the three new terms `seasonal_adjustment`, `rebasing`, and `presentation` (including their Japanese aliases) only in short rows that omit the version (v5). They cannot be used with an explicit older version.
+You can use `seasonal_adjustment`, `rebasing`, `presentation` and their Japanese aliases in rows that omit `schema_version` or set it to the integer `5`. Earlier versions do not support these terms.
 `rebasing` is limited to a reference-year change for a price index or chain-linked real values. Use `source_data` for a rebasing that also changes nominal values.
 Missing required fields or values outside the allowed choices stop with `invalid_record` and exit code 1.
 
@@ -145,7 +145,7 @@ Records share a key when `statistic`, `series`, `vintage_id`, `change_types`, an
 | record_sources | Same length as records. record_sources[j] indexes sources for records[j]. |
 | selected_source | Source index of the selected record, present in asof and last-revision; null when none is selected. |
 
-`selected` is one record representing a vintage. To see all records for that vintage, filter `records` by `vintage_id`. `selected.change_types` does not describe all revisions in that vintage. When the selected vintage has multiple records with the same release date, sequence, vintage_id, and base, the continue marker `selected_is_one_of_many` gives their count and locations (the exit code is unchanged).
+For `asof`, `selected` is the first record in the chosen vintage. For `last-revision`, it is the first record in that vintage known to overlap the requested period. Exclude rows with `release_kind` set to `withdrawal` from `records`. Check all rows matching `selected` on `statistic`, `series`, `release_date`, `release_seq`, `vintage_id` and `base` (treat a missing `base` as an empty string). If multiple rows match, `selected_is_one_of_many` reports their count and locations, including rows outside the requested period, without changing the exit code. `selected.change_types` describes only the representative row.
 
 With multiple inputs, a stop finding's `where` starts with `source:<i>;` (zero-based argument order). A conflict lists involved inputs, such as `source:0;source:1;key:[…]`.
 `ambiguous_release` and `selected_is_one_of_many` in asof and last-revision, and `unknown_revision_end` in last-revision, use `source:<i>;line:<original line in that input>`, optionally followed by a field name. Multiple locations repeat this pair, separated by `;`.

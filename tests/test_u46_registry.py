@@ -66,7 +66,7 @@ class RegistryTests(unittest.TestCase):
                          {**VERSIONS, **LATEST_RECORD_VERSIONS})
         self.assertEqual(VERSIONS['ledger_result'], 4)
         self.assertEqual(REGISTRY['manifest'].current, 6)
-        self.assertEqual(value['tool_version'], '0.2.2')
+        self.assertEqual(value['tool_version'], '0.3.0')
         self.assertEqual(set(REGISTRY), {e['type'] for e in value['schemas']})
         for row in value['schemas']:
             entry = REGISTRY[row['type']]

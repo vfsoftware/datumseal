@@ -18,6 +18,67 @@ class ManifestError(ValueError):
     """Invalid inventory, unsafe input, or unsupported/corrupt manifest."""
 
 
+MAX_JSON_BYTES = 16 * 1024 * 1024
+MAX_CAPTURE_BYTES = 32 * 1024 * 1024
+
+
+class InputTooLarge(ManifestError):
+    """A bounded input exceeded its byte budget."""
+
+
+def _json_bytes(stream):
+    data = stream.read(MAX_JSON_BYTES + 1)
+    if len(data) > MAX_JSON_BYTES:
+        raise InputTooLarge(f"JSON のサイズ上限（{MAX_JSON_BYTES} バイト）を超えました")
+    return data
+
+
+def _json_text(path):
+    with Path(path).open("rb") as stream:
+        return _json_bytes(stream).decode("utf-8")
+
+
+def _check_record_size(text):
+    if len(text.encode("utf-8")) > MAX_JSON_BYTES:
+        raise InputTooLarge(f"凍結記録のサイズ上限（{MAX_JSON_BYTES} バイト）を超えました")
+
+
+def _write_record(path, text):
+    _check_record_size(text)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    created = None
+    try:
+        try:
+            created = os.fstat(fd)
+            # Keep sole ownership even if constructing the text stream fails.
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n", closefd=False) as stream:
+                stream.write(text)
+                stream.flush()
+                os.fsync(fd)
+        except BaseException:
+            try:
+                created = os.fstat(fd)
+            except OSError:
+                pass
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            raise
+        try:
+            created = os.fstat(fd)
+        except OSError:
+            pass
+        os.close(fd)
+    except BaseException:
+        try:
+            if created is not None and os.path.samestat(created, os.lstat(path)):
+                os.unlink(path)
+        except OSError:
+            pass
+        raise
+
+
 class ManifestStopped(ManifestError):
     """Readable input was stopped by a safety check (C1 exit 1)."""
 
@@ -125,7 +186,7 @@ def _stamp(s):
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
 
-def _hash_file(name, directory_fd, *, capture=False):
+def _hash_file(name, directory_fd, *, capture_limit=None):
     # O_NONBLOCK prevents a replaced FIFO from hanging before fstat rejects it.
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
     with os.fdopen(fd, "rb") as stream:
@@ -137,10 +198,19 @@ def _hash_file(name, directory_fd, *, capture=False):
         decoder = codecs.getincrementaldecoder("utf-8")("strict")
         is_text = True
         carry = b""
-        chunks = [] if capture else None
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        chunks = [] if capture_limit is not None else None
+        while True:
+            size = 1024 * 1024
+            if capture_limit is not None:
+                size = min(size, capture_limit + 1)
+            chunk = stream.read(size)
+            if not chunk:
+                break
             digest.update(chunk)
             if chunks is not None:
+                capture_limit -= len(chunk)
+                if capture_limit < 0:
+                    raise InputTooLarge(f"記録集本文の合計が上限（{MAX_CAPTURE_BYTES} バイト）を超えました")
                 chunks.append(chunk)
             if is_text:
                 try:
@@ -213,7 +283,8 @@ def scan(root, exclude=(), *, ignore=(), text_hashes=None,
                         if _protect_file is not None:
                             _protect_file(root / rel)
                         if key in capture_keys:
-                            hashes = _hash_file(item.name, directory_fd, capture=True)
+                            remaining = MAX_CAPTURE_BYTES - sum(map(len, captured_bytes.values()))
+                            hashes = _hash_file(item.name, directory_fd, capture_limit=max(0, remaining))
                             captured_bytes[rel] = hashes.pop("content")
                         else:
                             hashes = _hash_file(item.name, directory_fd)
@@ -289,8 +360,7 @@ def write_manifest(manifest, path):
     """Save readable UTF-8 JSON exclusively; existing records are never replaced."""
     validate_manifest(manifest)
     text = json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
-    with Path(path).open("x", encoding="utf-8", newline="\n") as stream:
-        stream.write(text)
+    _write_record(path, text)
 
 
 def _unique_object(pairs):
@@ -305,7 +375,7 @@ def _unique_object(pairs):
 def load_manifest(path):
     """Load a v1–v6 manifest, preserving its original integrity digest."""
     try:
-        manifest = json.loads(Path(path).read_text(encoding="utf-8"),
+        manifest = json.loads(_json_text(path),
                               object_pairs_hook=_unique_object)
     except ManifestError:
         raise

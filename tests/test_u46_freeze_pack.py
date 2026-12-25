@@ -80,6 +80,17 @@ class FreezePackTests(unittest.TestCase):
         self.assertEqual(load_manifest(self.output), value)
         self.assert_portable(value)
 
+    def test_single_ledger_limit_before_parsing(self):
+        from datumseal.ledger import ledger
+        with patch('datumseal.ledger.sources.MAX_LEDGER_BYTES', 2), \
+                patch.object(ledger, '_object_without_duplicates',
+                             wraps=ledger._object_without_duplicates) as parsed:
+            code, value = self.cli_freeze('DEMO_pack/records.jsonl')
+        self.assertEqual(code, 2)
+        parsed.assert_not_called()
+        self.assertIn('上限', value['error'])
+        self.assertFalse(self.output.exists())
+
     def test_default_without_vintages_and_file_ledger_are_v6(self):
         self.assertEqual(freeze(self.study)['schema_version'], 6)
         value = freeze(self.study, ledger='DEMO_pack/records.jsonl', asof='2027-02-01')
