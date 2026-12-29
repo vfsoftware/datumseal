@@ -37,15 +37,15 @@ Python 3.11.0
 ### PyPI から入れられない環境
 
 本体の wheel と必須の `xlrd==2.0.2` を手元か別の取得先から導入できるようにしてください。手元の本体と xlrd の wheel を同じフォルダに置き、そのフォルダに移動してから、索引を使わずに
-`uv tool install datumseal-0.3.0-py3-none-any.whl --no-index --find-links .` を実行します。
-uv が無ければ `python3 -m venv .venv` のあと `.venv/bin/pip install datumseal-0.3.0-py3-none-any.whl --no-index --find-links .` を実行し、`. .venv/bin/activate` で有効にします。
+`uv tool install datumseal-0.3.1-py3-none-any.whl --no-index --find-links .` を実行します。
+uv が無ければ `python3 -m venv .venv` のあと `.venv/bin/pip install datumseal-0.3.1-py3-none-any.whl --no-index --find-links .` を実行し、`. .venv/bin/activate` で有効にします。
 ファイル名は手元の配布物に合わせてください。xlrd を使うのは .xls の読み取り時だけです。
 
 ### 導入の確認
 
-次で `0.3.0` と表示されれば、導入を確認できます。
+次で `0.3.1` と表示されれば、導入を確認できます。
 
-<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.3.0\n"} -->
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.3.1\n"} -->
 ```sh
 datumseal --version
 ```
@@ -53,7 +53,7 @@ datumseal --version
 成功のとき:
 
 ```text
-0.3.0
+0.3.1
 ```
 
 ## 表を1つ読む：5分
@@ -241,7 +241,7 @@ datumseal seen check DEMO_seen.jsonl --manifest DEMO_manifest.json --series DEMO
 `seen check` の manifest 省略はハッシュの鎖の検査だけです。`seen list` は `--json` を省略すると表を表示します。
 実際に表を読んだ範囲は `read` の `--record-seen`、`--seen-who`、`--seen-vintage-id` でも追記できます。
 手動一覧を取り込む場合は `seen add` の `--import` に UTF-8 JSON 配列または JSONL を指定し、個別項目とは併用しません。
-ファイルを手で編集すると鎖の検査が止まります。似た系列名は別系列のまま候補として表示します。
+既存のログが0バイトなら検査も追記も終了1で止まります。新規作成には未使用の名前を指定してください。末尾が行単位で失われると、残った行だけでは欠損を判別できません。似た系列名は別系列のまま候補として表示します。
 
 ### 共有するログの更新と移行
 

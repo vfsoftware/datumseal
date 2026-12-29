@@ -47,6 +47,19 @@ class SeenCLITests(unittest.TestCase):
         write_manifest(value, path)
         return path
 
+    def test_zero_byte_existing_log_cannot_clear_history(self):
+        self.assertEqual(self.add()[0], 0)
+        manifest = self.manifest()
+        self.assertEqual(self.invoke("seen", "check", self.log, "--manifest", manifest, "--json")[0], 1)
+        self.log.write_bytes(b"")
+        for action in (("check", self.log, "--manifest", manifest), ("list", self.log),
+                       ("add", self.log, "--series", "DEMO_B", "--period", "2024")):
+            with self.subTest(action=action[0]):
+                code, value, _ = self.invoke("seen", *action, "--json")
+                self.assertEqual(code, 1)
+                self.assertEqual(value["findings"][0]["code"], "input_stopped")
+                self.assertEqual(self.log.read_bytes(), b"")
+
     def test_add_check_list_json_and_manifest_uses_created_at(self):
         self.assertEqual(self.add()[0], 0)
         code, value, _ = self.invoke("seen", "check", self.log, "--manifest", self.manifest(),

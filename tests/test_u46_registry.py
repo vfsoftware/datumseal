@@ -66,7 +66,7 @@ class RegistryTests(unittest.TestCase):
                          {**VERSIONS, **LATEST_RECORD_VERSIONS})
         self.assertEqual(VERSIONS['ledger_result'], 4)
         self.assertEqual(REGISTRY['manifest'].current, 6)
-        self.assertEqual(value['tool_version'], '0.3.0')
+        self.assertEqual(value['tool_version'], '0.3.1')
         self.assertEqual(set(REGISTRY), {e['type'] for e in value['schemas']})
         for row in value['schemas']:
             entry = REGISTRY[row['type']]
@@ -111,7 +111,10 @@ class RegistryTests(unittest.TestCase):
                      ('seen', 'check', base / 'DEMO_log.jsonl', '--manifest', path)]:
             with self.subTest(command=args[0]):
                 if args[0] == 'seen':
-                    (base / 'DEMO_log.jsonl').write_text('')
+                    # A valid log with no matching series keeps the old-manifest check independent.
+                    sample = ROOT / 'datumseal/examples/DEMO_seen_log.jsonl'
+                    (base / 'DEMO_log.jsonl').write_bytes(sample.read_bytes())
+                    args = (*args, '--series', 'DEMO_unseen')
                 code, value = invoke(*args, '--json')
                 self.assertEqual(code, 0, value)
                 notes = [f for f in value['findings'] if f['code'] == 'old_schema_version']

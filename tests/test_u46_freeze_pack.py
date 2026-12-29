@@ -163,6 +163,31 @@ class FreezePackTests(unittest.TestCase):
             with self.subTest(pattern=pattern), self.assertRaises(ManifestError):
                 self.frozen(ignore=[pattern])
 
+    def test_verify_keeps_pack_edition_at_its_frozen_path(self):
+        other = self.make_pack(self.study / 'DEMO_other', version='2027-2')
+        write_manifest(self.frozen(), self.output)
+        (self.study / 'DEMO_plan.md').rename(self.study / 'DEMO_moved.md')
+        self.assertEqual(invoke('verify', self.output, self.study, '--json')[0], 0)
+        temporary = self.study / 'DEMO_temp'
+        self.pack.rename(temporary)
+        other.rename(self.pack)
+        temporary.rename(other)
+        self.assertEqual(inspect_pack(self.pack).pack_version, '2027-2')
+        code, report = invoke('verify', self.output, self.study, '--json')
+        self.assertEqual((code, report['content_matches']), (1, False))
+
+    def test_verify_rejects_moved_pack_payloads(self):
+        write_manifest(self.frozen(), self.output)
+        for name in ('pack.json', 'PROVENANCE.md', 'manifest.json'):
+            with self.subTest(name=name):
+                target = self.pack / name
+                moved = target.rename(self.study / name)
+                try:
+                    code, report = invoke('verify', self.output, self.study, '--json')
+                    self.assertEqual((code, report['content_matches']), (1, False))
+                finally:
+                    moved.rename(target)
+
     def test_verify_unchanged_records_changed_and_manifest_only_changed(self):
         value = self.frozen()
         write_manifest(value, self.output)

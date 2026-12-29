@@ -262,6 +262,8 @@ On success:
 
 In manifest 6, `vintages.ledger.sha256` hashes records.jsonl and `pack_manifest_sha256` hashes the pack's manifest.json. `kind: "pack"` and `pack_version` are retained too. An ordinary ledger has `kind: "ledger"` without the two pack-specific fields.
 
+`verify` checks the four files of the specified record pack at their original locations. Moving another file into the pack may still pass verification as a move within the study. An added file covered by an ignore rule may also go unnoticed. Before using the pack, check the entire folder separately with `datumseal ledger validate DEMO_study/DEMO_pack --json`. Extra files cause the pack check to stop.
+
 <!-- DEMO_EXPECT {"exit_code":0,"content_matches":true} -->
 ```sh
 datumseal verify DEMO_manifest_pack.json DEMO_study --json

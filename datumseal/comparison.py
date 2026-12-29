@@ -70,6 +70,17 @@ def compare(manifest, root, *, judgment_code=None, exclude=(), text_normalize=Fa
     report["content_matches"] = old_counts == new_counts
     report["paths_match"] = old.keys() == new.keys() and all(
         _identity(old[p]) == _identity(new[p]) for p in old)
+    # A pack's edition belongs to the four files at the frozen location.
+    # A move elsewhere in the study still permits a content-only match.
+    ledger = manifest.get("vintages", {}).get("ledger", {})
+    if report["content_matches"] and ledger.get("kind") == "pack":
+        from .ledger.pack import _FILES
+        folder = _path_key(ledger["path"]).rsplit("/", 1)[0]
+        for name in _FILES:
+            key = folder + "/" + name
+            if key not in old or key not in new or _identity(old[key]) != _identity(new[key]):
+                report["content_matches"] = False
+                break
     report["text_normalize"] = text_normalize
     report["text_normalized"] = []
     report["warnings"] = []

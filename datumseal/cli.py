@@ -13,25 +13,52 @@ from .seen_cli import (validate_contract, register_seen, add_read_seen_arguments
 from .envelope import envelope, finding
 from .registry import register_schemas
 from .output import (OutputRequest, OutputUsageError, active_output, register_output_arguments,
-                     recover_output_request, emit_output, result_paths, _stop_reason)
+                     recover_output_request, emit_output, result_paths, _record_name, _stop_reason)
 from datumseal.ledger import asof
 
 
+def _entry_spelling(path, root):
+    # Match scan's spelling only when the filesystem resolves the alias to
+    # that entry. Never fold two distinct inputs into one exclusion.
+    parts = []
+    for name in path.relative_to(root).parts:
+        child = root / name
+        try:
+            identity = child.lstat()
+        except FileNotFoundError:
+            pass  # New output: retain the requested filename.
+        else:
+            names = os.listdir(root)
+            if name not in names:
+                key = _record_name(child)
+                matches = [item for item in names if _record_name(root / item) == key
+                           and os.path.samestat(identity, (root / item).lstat())]
+                if len(matches) == 1:
+                    name = matches[0]
+        parts.append(name)
+        root = child
+    return "/".join(parts)
+
+
 def _inside(path, root):
-    path = Path(os.path.abspath(path))
-    root = Path(os.path.abspath(root))
+    # Resolve directory links before ".." so an external output cannot
+    # exclude an unrelated input at the lexically collapsed path.
+    path = Path(path)
+    path = path.parent.resolve() / path.name
+    root = Path(root).resolve()
     try:
-        return path.relative_to(root).as_posix()
+        return _entry_spelling(path, root)
     except ValueError:
         # Mac may accept two Unicode spellings of one parent directory.
         # Compare directory identity, not just normalized absolute strings:
         # other filesystems can have distinct NFC/NFD sibling directories.
         for parent in path.parents:
             try:
-                if parent.samefile(root):
-                    return path.relative_to(parent).as_posix()
+                same = parent.samefile(root)
             except OSError:
                 continue
+            if same:
+                return _entry_spelling(path, parent)
         return None
 
 

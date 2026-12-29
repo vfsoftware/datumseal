@@ -1,5 +1,17 @@
 # 更新履歴 / Changelog
 
+## 0.3.1
+
+- 凍結時に `--ledger` で記録集を指定した場合、`verify` は記録集の4ファイルを元の場所で照合します。本文が同じ別の版との入れ替えや、付属ファイルだけの移動を見逃すことがありました。該当する場合は終了コード1になります。
+- 既見ログが0バイトのとき、以前は既見の記録がないものとして扱っていました。検査、一覧表示、追記は終了コード1で止まります。元のログを確認してください。新しいログには未使用のファイル名を指定します。
+- 研究フォルダや凍結記録、結果の保存先のパスにシンボリックリンクと `..` を組み合わせたとき、凍結から入力が漏れたり、照合時に追加ファイルを見逃したりすることがありました。実際のパスで照合し直してください。古い記録の `files` と `excluded_paths` を原本一覧と比べ、入力が漏れていた場合は原本を確認して別名で凍結し直してください。更新後も記録済みの除外は残ります。
+- 大文字小文字を区別しない環境で、研究フォルダ内の記録やその親フォルダの名前を別の大文字小文字で指定すると、記録自身が追加ファイルに数えられることがありました。同じファイルを指す場合は実際の表記を使って除外します。
+
+- When you freeze a record pack with `--ledger`, `verify` checks all four files at their original locations. It now exits with code 1 if a different edition with identical records takes the pack’s place or if a supporting file moves. Earlier checks could miss these changes.
+- An existing zero-byte seen log could appear to contain no prior observations. Checking, listing or appending now stops with exit code 1. Check the original log. To start a new log, use an unused filename.
+- A symbolic link combined with `..` in a study, manifest or output path could leave an input out of a freeze or hide an added file during verification. Verify again using the actual paths. Compare `files` and `excluded_paths` in older manifests with your original inventory. If a file was omitted, check the originals and freeze again under a new name. Upgrading preserves recorded exclusions.
+- On case-insensitive file systems, using different capitalization for a manifest inside the study folder or its parent could cause the manifest itself to appear as an added file. Datumseal now uses the stored spelling to exclude the same file.
+
 ## 0.3.0
 
 ### 以前の版と結果が変わる点 / Changes in results from earlier versions

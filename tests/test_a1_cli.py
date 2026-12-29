@@ -128,6 +128,61 @@ class CLITests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Unicode 正規化の表記差", result.stdout)
 
+    def test_output_via_symlink_parent_does_not_hide_input(self):
+        study = self.root / "DEMO_study"
+        study.mkdir()
+        (study / "DEMO_plan").write_bytes(b"constant")
+        data = study / "DEMO_data.json"
+        data.write_bytes(b"original")
+        other = self.root / "DEMO_elsewhere"
+        (other / "DEMO_sub").mkdir(parents=True)
+        (other / study.name).mkdir()
+        alias = self.root / "DEMO_alias"
+        alias.symlink_to(other / "DEMO_sub", target_is_directory=True)
+        output = alias / ".." / study.name / data.name
+        result = self.cli("freeze", study, "--output", output, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(output.samefile(other / study.name / data.name))
+        data.write_bytes(b"changed")
+        report = self.cli("verify", output, study, "--json")
+        self.assertEqual(report.returncode, 1, report.stdout)
+        self.assertEqual(json.loads(result.stdout)["excluded_paths"], [])
+        self.assertEqual(json.loads(report.stdout)["modified"][0]["path"], data.name)
+
+    def test_internal_manifest_uses_directory_entry_spelling(self):
+        real = self.root / "Part"
+        alias = self.root / "part"
+        real.mkdir()
+        sensitive = not alias.exists()
+        if sensitive:
+            alias.mkdir()
+            (real / "f.json").write_bytes(b"separate input")
+        record = alias / "f.json"
+        frozen = self.cli("freeze", self.root, "--output", record, "--json")
+        self.assertEqual(frozen.returncode, 0, frozen.stderr)
+        lookup = record if sensitive else real / "F.JSON"
+        verified = self.cli("verify", lookup, self.root, "--json")
+        self.assertEqual(verified.returncode, 0, verified.stdout)
+        self.assertEqual(json.loads(frozen.stdout)["excluded_paths"],
+                         ["part/f.json" if sensitive else "Part/f.json"])
+        if sensitive:
+            (real / "f.json").write_bytes(b"changed input")
+            self.assertEqual(self.cli("verify", lookup, self.root).returncode, 1)
+
+    def test_relocated_manifest_with_case_alias_keeps_other_inputs(self):
+        study = self.root / "Study"
+        folder = study / "Part"
+        folder.mkdir(parents=True)
+        (study / "plan").write_bytes(b"unchanged")
+        self.assertEqual(self.cli("freeze", study, "--output", self.record).returncode, 0)
+        record = self.record.rename(folder / "f.json")
+        lookup = study / "part" / "F.json"
+        if not lookup.exists():
+            lookup = record
+        self.assertEqual(self.cli("verify", lookup, study).returncode, 0)
+        (study / "extra").write_bytes(b"additional")
+        self.assertEqual(self.cli("verify", lookup, study).returncode, 1)
+
     def test_unicode_root_spelling_does_not_break_internal_manifest_exclusion(self):
         root = self.root / "ガ"
         root.mkdir()

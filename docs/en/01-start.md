@@ -37,15 +37,15 @@ Once this version is published on PyPI, run `uv tool install datumseal`. If uv i
 ### Environments without access to PyPI
 
 Make both the Datumseal wheel and the required `xlrd==2.0.2` available locally or from another package source. Place both wheels in the same folder and change to that folder. To install without consulting a package index, run
-`uv tool install datumseal-0.3.0-py3-none-any.whl --no-index --find-links .`.
-If uv is unavailable, run `python3 -m venv .venv`, then `.venv/bin/pip install datumseal-0.3.0-py3-none-any.whl --no-index --find-links .`, and activate it with `. .venv/bin/activate`.
+`uv tool install datumseal-0.3.1-py3-none-any.whl --no-index --find-links .`.
+If uv is unavailable, run `python3 -m venv .venv`, then `.venv/bin/pip install datumseal-0.3.1-py3-none-any.whl --no-index --find-links .`, and activate it with `. .venv/bin/activate`.
 Use the filename of your distribution. Only .xls reading uses xlrd.
 
 ### Checking the installation
 
-The following should display `0.3.0` to confirm installation.
+The following should display `0.3.1` to confirm installation.
 
-<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.3.0\n"} -->
+<!-- DEMO_EXPECT {"exit_code":0,"stdout":"0.3.1\n"} -->
 ```sh
 datumseal --version
 ```
@@ -53,7 +53,7 @@ datumseal --version
 On success:
 
 ```text
-0.3.0
+0.3.1
 ```
 
 ## Read one table: five minutes
@@ -241,7 +241,7 @@ The last exit 1 marks exploration using already-seen data. It does not invalidat
 Without a manifest, `seen check` only checks the hash chain. Without `--json`, `seen list` displays a table.
 You can also append the range actually read using `read` with `--record-seen`, `--seen-who`, and `--seen-vintage-id`.
 For manual import, supply a UTF-8 JSON array or JSONL file to `seen add --import`; do not combine it with individual entry fields.
-Editing the log manually breaks the chain check. Similar series names remain separate and are shown as candidates.
+Checking or appending to an existing zero-byte log stops with exit code 1. Use a new filename to start a log. The remaining rows alone cannot reveal the loss of complete rows at the end. Similar series names remain separate and are shown as candidates.
 
 ### Updating and migrating a shared log
 

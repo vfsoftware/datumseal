@@ -1,6 +1,6 @@
 計画書・コード・データの凍結と照合、表の読み取り、改定の台帳、見た値の記録を行う CLI です。 / A CLI for file freezing and comparison, table reading, revision ledgers, and records of values seen.
 入力や判断の理由を手元に残す分析担当者向けです。 / For analysts keeping local records of their inputs and decisions.
-まず [日本語のはじめに](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/ja/01-start.md)・[English getting started](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/en/01-start.md)へ進んでください。
+まず [日本語のはじめに](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/ja/01-start.md)・[English getting started](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/en/01-start.md)へ進んでください。
 
 # Datumseal
 
@@ -24,7 +24,7 @@ Datumseal does not fetch statistics automatically. A self-hash provides neither 
 - **照合（verify）**：凍結記録と今のファイルを比べることです。 / **Verify:** compare a freeze record with the current files.
 - **台帳（ledger）**：統計の改定を1行に1件ずつ書いたファイルです。 / **Ledger:** a file that lists statistical revisions, one per line.
 - **記録集（record pack）**：改定の記録と出典の説明などを4つのファイルにまとめたフォルダです。 / **Record pack:** a folder of four files holding revision records, their sources and related details.
-- **版（vintage と version）**：統計の版（vintage）はある時点で公表された数値の版、ソフトの版（version）は 0.3.0 のような Datumseal の番号です。 / **Vintage and version:** a data vintage is the figures as published at a point in time. A software version is a Datumseal release number such as 0.3.0.
+- **版（vintage と version）**：統計の版（vintage）はある時点で公表された数値の版、ソフトの版（version）は 0.3.1 のような Datumseal の番号です。 / **Vintage and version:** a data vintage is the figures as published at a point in time. A software version is a Datumseal release number such as 0.3.1.
 - **既見ログ（seen log）**：どの系列・期間・版を誰が見たかを追記するファイルです。 / **Seen log:** a file where you record who saw which series, period and vintage.
 
 ## 対応する OS / Supported systems
@@ -65,8 +65,8 @@ datumseal verify DEMO_manifest.json DEMO_study --json
 
 ### 0.2.2 で作った記録と結果 / Records and results created with 0.2.2
 
-0.2.2 で作った凍結記録・台帳・記録集・既見ログ・`--out` の結果は、この版でもそのまま照合・追記・置き換えができ、この版で作った物も 0.2.2 で使えます（両方向で試した範囲：`freeze` と `verify`、版の情報入りの凍結、`--out` の結果の置き換え、既見ログ、記録集 record.v3〜v5 の `ledger validate`・`asof`・`last-revision`）。ただし、16 MiB を超える凍結記録と 32 MiB を超える単独台帳は、この版では終了コード2で止まり読めません。その記録は 0.2.2 で照合してください（上限は入門ガイドにあります）。
-Freeze records, ledgers, record packs, seen logs and `--out` results created with 0.2.2 can be verified, appended to and replaced with this version, and files created with this version work with 0.2.2 (tested both ways: `freeze` and `verify`, freezes with version information, replacing `--out` results, seen logs, and `ledger validate`, `asof` and `last-revision` on record.v3 to v5 record packs). However, freeze records over 16 MiB and single ledgers over 32 MiB stop with exit code 2 in this version and cannot be read. Verify those records with 0.2.2 (the limits are listed in the getting started guide).
+0.2.2 で作った凍結記録・台帳・記録集・既見ログ・`--out` の結果は、この版でもそのまま照合・追記・置き換えができ、この版で作った物も 0.2.2 で使えます（0.3.0 と 0.2.2 で両方向を試した範囲：`freeze` と `verify`、版の情報入りの凍結、`--out` の結果の置き換え、既見ログ、記録集 record.v3〜v5 の `ledger validate`・`asof`・`last-revision`）。ただし、16 MiB を超える凍結記録と 32 MiB を超える単独台帳は、この版では終了コード2で止まり読めません。その記録は 0.2.2 で照合してください（上限は入門ガイドにあります）。
+Freeze records, ledgers, record packs, seen logs and `--out` results created with 0.2.2 can be verified, appended to and replaced with this version, and files created with this version work with 0.2.2 (tested both ways between 0.3.0 and 0.2.2: `freeze` and `verify`, freezes with version information, replacing `--out` results, seen logs, and `ledger validate`, `asof` and `last-revision` on record.v3 to v5 record packs). However, freeze records over 16 MiB and single ledgers over 32 MiB stop with exit code 2 in this version and cannot be read. Verify those records with 0.2.2 (the limits are listed in the getting started guide).
 
 ### .xlsx の真偽値 / Boolean values in .xlsx files
 
@@ -104,17 +104,17 @@ The owner of the record can run `chmod 640 DEMO_manifest.json` to let members of
 
 | 内容 / Topic | 日本語 | English |
 | --- | --- | --- |
-| 入れ方・5分の例 / Getting started | [01 はじめに](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/ja/01-start.md) | [01 Getting started](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/en/01-start.md) |
-| 終了コード・直し方 / Exit codes and remedies | [02 終了コードと理由](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/ja/02-codes.md) | [02 Exit codes and reasons](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/en/02-codes.md) |
-| JSON と Schema / JSON and schemas | [03 JSON の形](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/ja/03-json.md) | [03 JSON format](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/en/03-json.md) |
-| Stata・R / Stata and R | [04 Stata・R](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/ja/04-stata-r.md) | [04 Stata and R](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/en/04-stata-r.md) |
-| 過去の版・記録集 / Past vintages and record packs | [05 記録集](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/ja/05-record-packs.md) | [05 Record packs](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/en/05-record-packs.md) |
+| 入れ方・5分の例 / Getting started | [01 はじめに](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/ja/01-start.md) | [01 Getting started](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/en/01-start.md) |
+| 終了コード・直し方 / Exit codes and remedies | [02 終了コードと理由](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/ja/02-codes.md) | [02 Exit codes and reasons](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/en/02-codes.md) |
+| JSON と Schema / JSON and schemas | [03 JSON の形](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/ja/03-json.md) | [03 JSON format](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/en/03-json.md) |
+| Stata・R / Stata and R | [04 Stata・R](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/ja/04-stata-r.md) | [04 Stata and R](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/en/04-stata-r.md) |
+| 過去の版・記録集 / Past vintages and record packs | [05 記録集](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/ja/05-record-packs.md) | [05 Record packs](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/en/05-record-packs.md) |
 
-公開版の変化 / User-visible changes: [CHANGELOG](https://github.com/vfsoftware/datumseal/blob/v0.3.0/CHANGELOG.md)
+公開版の変化 / User-visible changes: [CHANGELOG](https://github.com/vfsoftware/datumseal/blob/v0.3.1/CHANGELOG.md)
 
 ## 改定の台帳 / Revision ledger
 
-台帳の書き方と試し方は[日本語01](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/ja/01-start.md)、値の対応表と記録集の使い方は[日本語05](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/ja/05-record-packs.md)へ進んでください。
-See [English 01](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/en/01-start.md) to write and try a ledger, and [English 05](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/en/05-record-packs.md) for allowed values and record packs.
+台帳の書き方と試し方は[日本語01](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/ja/01-start.md)、値の対応表と記録集の使い方は[日本語05](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/ja/05-record-packs.md)へ進んでください。
+See [English 01](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/en/01-start.md) to write and try a ledger, and [English 05](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/en/05-record-packs.md) for allowed values and record packs.
 
-開発者向け / For developers: [台帳の開発・互換性の確認](https://github.com/vfsoftware/datumseal/blob/v0.3.0/docs/dev/ledger-development.md)
+開発者向け / For developers: [台帳の開発・互換性の確認](https://github.com/vfsoftware/datumseal/blob/v0.3.1/docs/dev/ledger-development.md)

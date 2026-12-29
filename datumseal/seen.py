@@ -131,6 +131,8 @@ def _read_bytes(fd):
 
 
 def _decode_log(raw):
+    if not raw:
+        raise SeenStopped("既見記録が空です。元の記録を確認してください")
     rows = []
     for number, line in enumerate(raw.splitlines(keepends=True), 1):
         try:
@@ -337,7 +339,7 @@ def append_seen(path, entries, *, generated_at=None, command="seen add", include
     with _opened(path, append=True) as fd:
         info = os.fstat(fd) if fd is not None else None
         raw = _read_bytes(fd) if fd is not None else b""
-        rows = _decode_log(raw)
+        rows = _decode_log(raw) if fd is not None else []
         added = []
         previous = rows[-1]["sha256"] if rows else ZERO_HASH
         for index, entry in enumerate(entries, len(rows) + 1):

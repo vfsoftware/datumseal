@@ -262,6 +262,8 @@ datumseal freeze DEMO_study --output DEMO_manifest_pack.json --ledger DEMO_pack 
 
 manifest 6 の `vintages.ledger.sha256` は records.jsonl の本文、`pack_manifest_sha256` は記録集の manifest.json のハッシュです。`kind: "pack"` と `pack_version` も残ります。通常の台帳では `kind: "ledger"` で記録集用の2項目はありません。
 
+`verify` は凍結時に指定した記録集の4点を元の場所で照合します。別のファイルを記録集に移し入れても、研究フォルダ内での移動として照合が通る場合があります。無視されるファイルの追加も照合に出ないことがあります。記録集を使う前に、フォルダ全体を `datumseal ledger validate DEMO_study/DEMO_pack --json` で別途検査してください。余分なファイルがあれば記録集の検査は止まります。
+
 <!-- DEMO_EXPECT {"exit_code":0,"content_matches":true} -->
 ```sh
 datumseal verify DEMO_manifest_pack.json DEMO_study --json
